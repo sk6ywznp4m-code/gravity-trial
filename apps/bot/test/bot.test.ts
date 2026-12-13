@@ -59,6 +59,26 @@ describe("бот", () => {
     expect(JSON.stringify(send.payload.reply_markup)).toContain("web_app");
   });
 
+  it("/start отвечает, даже если API недоступен", async () => {
+    const { bot, api, calls } = setup();
+    vi.mocked(api.registerUser).mockRejectedValueOnce(new Error("registerUser failed: 401"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await bot.handleUpdate(msg(10, "/start"));
+    expect(calls.some((c) => c.method === "sendMessage")).toBe(true);
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining("registerUser failed"), expect.stringContaining("401"));
+    spy.mockRestore();
+  });
+
+  it("/progress отвечает кнопкой приложения, если API недоступен", async () => {
+    const { bot, api, calls } = setup();
+    vi.mocked(api.summary).mockRejectedValueOnce(new Error("summary failed: 502"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await bot.handleUpdate(msg(11, "/progress"));
+    const send = calls.find((c) => c.method === "sendMessage")!;
+    expect(JSON.stringify(send.payload.reply_markup)).toContain("web_app");
+    spy.mockRestore();
+  });
+
   it("повторный update с тем же update_id не обрабатывается", async () => {
     const { bot, api } = setup();
     await bot.handleUpdate(msg(7, "/start"));

@@ -39,6 +39,13 @@ if (config.BOT_MODE === "polling" && process.env.PORT) {
   createServer((req, res) => res.writeHead(req.url === "/health" ? 200 : 404).end()).listen(config.PORT);
 }
 
+// Диагностика при запуске (без секретов): видно в логах хостинга, настроена ли связь с API.
+console.warn(`bot config: API_INTERNAL_URL=${config.API_INTERNAL_URL}, WEB_APP_URL=${config.WEB_APP_URL || "(не задан)"}, mode=${config.BOT_MODE}`);
+if (!config.WEB_APP_URL.startsWith("https://")) console.warn("WEB_APP_URL не https — кнопка Mini App не будет показана");
+void fetch(new URL("/v1/health", config.API_INTERNAL_URL), { signal: AbortSignal.timeout(10_000) })
+  .then((r) => console.warn(`API health check: HTTP ${r.status}`))
+  .catch((err: Error) => console.error(`API health check failed: ${err.message} — проверьте API_INTERNAL_URL`));
+
 // Команды и кнопка меню — оформление; сбой Telegram API здесь не должен останавливать бота.
 try {
   await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][0] })), { language_code: "ru" });

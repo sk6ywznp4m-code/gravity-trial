@@ -42,13 +42,18 @@ export function createBot(opts: CreateBotOptions): Bot {
   bot.command("start", async (ctx) => {
     if (!ctx.from) return;
     const l = locale(ctx);
-    await opts.api.registerUser({
-      id: ctx.from.id,
-      first_name: ctx.from.first_name,
-      last_name: ctx.from.last_name,
-      username: ctx.from.username,
-      language_code: ctx.from.language_code,
-    });
+    // Регистрация в API не обязательна для ответа: аккаунт создастся и при первом входе в Mini App.
+    try {
+      await opts.api.registerUser({
+        id: ctx.from.id,
+        first_name: ctx.from.first_name,
+        last_name: ctx.from.last_name,
+        username: ctx.from.username,
+        language_code: ctx.from.language_code,
+      });
+    } catch (err) {
+      console.error("registerUser failed (check API_INTERNAL_URL / INTERNAL_API_TOKEN):", err instanceof Error ? err.message : String(err));
+    }
     await ctx.reply(t(l, "welcome", { name: ctx.from.first_name }), { reply_markup: open(ctx), parse_mode: "HTML" });
     if (!opts.webAppUrl.startsWith("https://")) await ctx.reply(t(l, "noWebApp"));
   });
@@ -63,7 +68,14 @@ export function createBot(opts: CreateBotOptions): Bot {
   bot.command("progress", async (ctx) => {
     if (!ctx.from) return;
     const l = locale(ctx);
-    const s = await opts.api.summary(ctx.from.id);
+    let s: Awaited<ReturnType<FormApi["summary"]>>;
+    try {
+      s = await opts.api.summary(ctx.from.id);
+    } catch (err) {
+      console.error("summary failed (check API_INTERNAL_URL / INTERNAL_API_TOKEN):", err instanceof Error ? err.message : String(err));
+      await ctx.reply(t(l, "app"), { reply_markup: open(ctx, "progress") });
+      return;
+    }
     if (!s || !s.onboardingCompleted) {
       await ctx.reply(t(l, "needOnboarding"), { reply_markup: open(ctx) });
       return;
