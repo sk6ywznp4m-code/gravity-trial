@@ -1,0 +1,18 @@
+import type { FastifyPluginAsync } from "fastify";
+import { authRoutes } from "./auth.js";
+import { internalRoutes } from "./internal.js";
+import { miscRoutes } from "./misc.js";
+import { nutritionRoutes } from "./nutrition.js";
+import { profileRoutes } from "./profile.js";
+
+export const registerRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/health", { schema: { tags: ["system"], security: [] } }, async () => {
+    await app.db.$queryRaw`SELECT 1`;
+    return { ok: true, version: process.env.APP_VERSION ?? "dev" };
+  });
+  await app.register(authRoutes);
+  await app.register(profileRoutes);
+  await app.register(nutritionRoutes);
+  await app.register(miscRoutes);
+  await app.register(internalRoutes);
+};

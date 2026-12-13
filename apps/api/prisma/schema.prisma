@@ -1,0 +1,482 @@
+// FORM AI — схема базы данных PostgreSQL.
+// Этап 1: пользователи, анкета, согласия, замеры, нормы питания, продукты, дневник питания,
+// идемпотентность, аудит. Сущности следующих этапов описаны в ARCHITECTURE.md
+// и будут добавлены отдельными миграциями.
+//
+// Правила:
+//  * все времена — timestamptz в UTC; «локальная дата» пользователя хранится отдельно (DATE)
+//  * каждая пользовательская запись имеет user_id и удаляется каскадно при удалении аккаунта
+//  * числовые значения питания — Decimal/Float с ограничениями на уровне валидации API
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Пользователи ─────────────────────────────
+
+enum PlanTier {
+  free
+  pro
+}
+
+enum UserRole {
+  user
+  support
+  content_admin
+  admin
+}
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  /// Кэш Telegram-данных для удобства бота. Источник истины для входа — AuthIdentity.
+  telegramId       BigInt?   @unique @map("telegram_id")
+  telegramUsername String?   @map("telegram_username")
+  firstName        String?   @map("first_name")
+  lastName         String?   @map("last_name")
+  languageCode     String?   @map("language_code")
+  isDemo           Boolean   @default(false) @map("is_demo")
+  role             UserRole  @default(user)
+  plan             PlanTier  @default(free)
+  timeZone         String    @default("Europe/Moscow") @map("time_zone")
+  /// Накопленный игровой опыт (XP). Не является физиологическим показателем.
+  xp               Int       @default(0)
+  botStartedAt     DateTime? @map("bot_started_at") @db.Timestamptz(3)
+  lastSeenAt       DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  identities       AuthIdentity[]
+  profile          UserProfile?
+  preferences      UserPreferences?
+  healthConstraint HealthConstraint?
+  goals            UserGoal[]
+  consents         Consent[]
+  measurements     BodyMeasurement[]
+  nutritionTargets NutritionTarget[]
+  customFoods      FoodProduct[]
+  favoriteFoods    FavoriteFood[]
+  meals            Meal[]
+  mealItems        MealItem[]
+  activityDays     ActivityDay[]
+  idempotencyKeys  IdempotencyKey[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+enum AuthProvider {
+  telegram
+  apple
+  google
+  email
+  dev
+}
+
+/// Способы входа. Один пользователь может войти из Telegram и из будущих iOS/Android-приложений.
+model AuthIdentity {
+  id             String       @id @default(uuid()) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  provider       AuthProvider
+  /// Идентификатор пользователя у провайдера (Telegram id, Apple sub, Google sub, email).
+  providerUserId String       @map("provider_user_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt     DateTime?    @map("last_used_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+enum Sex {
+  male
+  female
+}
+
+enum FitnessLevel {
+  beginner
+  returning
+  intermediate
+  advanced
+}
+
+enum JobActivity {
+  sedentary
+  mixed
+  standing
+  physical
+}
+
+enum TrainingTime {
+  morning
+  day
+  evening
+  flexible
+}
+
+model UserProfile {
+  userId                   String       @id @map("user_id") @db.Uuid
+  displayName              String       @map("display_name")
+  birthYear                Int?         @map("birth_year")
+  /// Возраст на момент заполнения анкеты + дата, чтобы корректно «стареть».
+  ageYears                 Int          @map("age_years")
+  ageRecordedAt            DateTime     @default(now()) @map("age_recorded_at") @db.Timestamptz(3)
+  sex                      Sex
+  heightCm                 Float        @map("height_cm")
+  fitnessLevel             FitnessLevel @map("fitness_level")
+  sportsBackground         String?      @map("sports_background")
+  trainingExperienceMonths Int?         @map("training_experience_months")
+  avgSteps                 Int?         @map("avg_steps")
+  jobActivity              JobActivity  @map("job_activity")
+  sleepHours               Float?       @map("sleep_hours")
+  trainingDaysPerWeek      Int          @map("training_days_per_week")
+  preferredDays            String[]     @default([]) @map("preferred_days")
+  trainingTime             TrainingTime @default(flexible) @map("training_time")
+  equipment                String[]     @default([])
+  sessionMinutes           Int          @default(60) @map("session_minutes")
+  foodPreferences          String?      @map("food_preferences")
+  allergies                String[]     @default([])
+  intolerances             String[]     @default([])
+  onboardingCompletedAt    DateTime?    @map("onboarding_completed_at") @db.Timestamptz(3)
+  createdAt                DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+enum GoalType {
+  muscle_gain
+  fat_loss
+  recomposition
+  maintenance
+  strength
+  general_fitness
+}
+
+model UserGoal {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  type             GoalType
+  targetWeightKg   Float?    @map("target_weight_kg")
+  targetBodyFatPct Float?    @map("target_body_fat_pct")
+  startWeightKg    Float?    @map("start_weight_kg")
+  startWaistCm     Float?    @map("start_waist_cm")
+  isActive         Boolean   @default(true) @map("is_active")
+  startedAt        DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  endedAt          DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+  @@map("user_goals")
+}
+
+enum Locale {
+  ru
+  en
+}
+
+enum ThemePref {
+  dark
+  light
+  system
+}
+
+model UserPreferences {
+  userId               String    @id @map("user_id") @db.Uuid
+  locale               Locale    @default(ru)
+  theme                ThemePref @default(dark)
+  animationsEnabled    Boolean   @default(true) @map("animations_enabled")
+  hapticsEnabled       Boolean   @default(true) @map("haptics_enabled")
+  waterTrackingEnabled Boolean   @default(false) @map("water_tracking_enabled")
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+/// Медицинские ограничения. Обрабатываются только при наличии согласия health_data.
+model HealthConstraint {
+  userId              String   @id @map("user_id") @db.Uuid
+  flags               String[] @default([])
+  injuriesNotes       String?  @map("injuries_notes")
+  discomfortExercises String?  @map("discomfort_exercises")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("health_constraints")
+}
+
+enum ConsentType {
+  terms
+  privacy
+  health_data
+  body_photos
+  voice_retention
+  age_confirmation
+}
+
+/// Журнал согласий: каждая выдача/отзыв — новая строка (история сохраняется).
+model Consent {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  type      ConsentType
+  granted   Boolean
+  version   String
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, createdAt])
+  @@map("consents")
+}
+
+// ───────────────────────────── Замеры ─────────────────────────────
+
+enum MeasurementSource {
+  self_reported
+  smart_scale
+  dexa
+  caliper
+  professional
+  calculated
+}
+
+model BodyMeasurement {
+  id            String             @id @default(uuid()) @db.Uuid
+  userId        String             @map("user_id") @db.Uuid
+  localDate     DateTime           @map("local_date") @db.Date
+  measuredAt    DateTime           @default(now()) @map("measured_at") @db.Timestamptz(3)
+  weightKg      Float?             @map("weight_kg")
+  waistCm       Float?             @map("waist_cm")
+  chestCm       Float?             @map("chest_cm")
+  armCm         Float?             @map("arm_cm")
+  hipsCm        Float?             @map("hips_cm")
+  bodyFatPct    Float?             @map("body_fat_pct")
+  bodyFatSource MeasurementSource? @map("body_fat_source")
+  note          String?
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, localDate])
+  @@map("body_measurements")
+}
+
+// ───────────────────────────── Питание ─────────────────────────────
+
+/// Дневная норма. Новая версия создаётся при каждом пересчёте/ручном изменении.
+model NutritionTarget {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  kcal               Int
+  proteinG           Int      @map("protein_g")
+  fatG               Int      @map("fat_g")
+  carbsG             Int      @map("carbs_g")
+  waterMl            Int?     @map("water_ml")
+  isManual           Boolean  @default(false) @map("is_manual")
+  bmr                Float?
+  tdee               Float?
+  activityFactor     Float?   @map("activity_factor")
+  trainingKcal       Float?   @map("training_kcal")
+  goalAdjustmentKcal Int?     @map("goal_adjustment_kcal")
+  formulaVersion     String?  @map("formula_version")
+  warnings           String[] @default([])
+  requiresMedicalReview Boolean @default(false) @map("requires_medical_review")
+  /// Норма действует с этой локальной даты включительно (история норм для статистики).
+  effectiveFrom      DateTime @map("effective_from") @db.Date
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, effectiveFrom, createdAt])
+  @@map("nutrition_targets")
+}
+
+enum WeightState {
+  raw
+  cooked
+  as_sold
+}
+
+enum NutritionSource {
+  reference
+  usda
+  off
+  label
+  user
+  manual
+  ai_estimate
+}
+
+/// Продукт. ownerId = null — общий справочник; иначе — пользовательский продукт.
+model FoodProduct {
+  id          String          @id @default(uuid()) @db.Uuid
+  ownerId     String?         @map("owner_id") @db.Uuid
+  /// Стабильный ключ справочника (для идемпотентного сидирования) или внешнего источника.
+  externalKey String?         @unique @map("external_key")
+  nameRu      String          @map("name_ru")
+  nameEn      String?         @map("name_en")
+  brand       String?
+  barcode     String?
+  kcal100     Float           @map("kcal_100")
+  protein100  Float           @map("protein_100")
+  fat100      Float           @map("fat_100")
+  carbs100    Float           @map("carbs_100")
+  state       WeightState     @default(as_sold)
+  cookedYield Float?          @map("cooked_yield")
+  source      NutritionSource
+  /// Проверено модератором (для общего справочника).
+  isVerified  Boolean         @default(false) @map("is_verified")
+  searchText  String          @map("search_text")
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?       @map("deleted_at") @db.Timestamptz(3)
+
+  owner     User?          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  favorites FavoriteFood[]
+  mealItems MealItem[]
+
+  @@index([ownerId])
+  @@index([barcode])
+  @@index([searchText])
+  @@map("food_products")
+}
+
+model FavoriteFood {
+  userId    String   @map("user_id") @db.Uuid
+  foodId    String   @map("food_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food FoodProduct @relation(fields: [foodId], references: [id], onDelete: Cascade)
+
+  @@id([userId, foodId])
+  @@map("favorite_foods")
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+  drink
+}
+
+/// Приём пищи пользователя за локальный день (один на тип в день).
+model Meal {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  localDate DateTime @map("local_date") @db.Date
+  type      MealType
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items MealItem[]
+
+  @@unique([userId, localDate, type])
+  @@map("meals")
+}
+
+/// Запись дневника. КБЖУ хранится «снимком» на момент записи — правка справочника не меняет историю.
+model MealItem {
+  id            String          @id @default(uuid()) @db.Uuid
+  mealId        String          @map("meal_id") @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  foodId        String?         @map("food_id") @db.Uuid
+  name          String
+  grams         Float
+  weightState   WeightState     @default(as_sold) @map("weight_state")
+  kcal          Float
+  proteinG      Float           @map("protein_g")
+  fatG          Float           @map("fat_g")
+  carbsG        Float           @map("carbs_g")
+  /// Снимок ценности на 100 г — для пересчёта при изменении граммовки.
+  kcal100       Float?          @map("kcal_100")
+  protein100    Float?          @map("protein_100")
+  fat100        Float?          @map("fat_100")
+  carbs100      Float?          @map("carbs_100")
+  productState  WeightState?    @map("product_state")
+  cookedYield   Float?          @map("cooked_yield")
+  source        NutritionSource
+  isApproximate Boolean         @default(false) @map("is_approximate")
+  photoKey      String?         @map("photo_key")
+  note          String?
+  eatenAt       DateTime        @map("eaten_at") @db.Timestamptz(3)
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  meal Meal         @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  food FoodProduct? @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  @@index([userId, eatenAt])
+  @@index([mealId])
+  @@index([userId, foodId])
+  @@map("meal_items")
+}
+
+// ───────────────────────────── Служебные ─────────────────────────────
+
+/// Дни с полезной активностью — для серий и XP (одна строка на день).
+model ActivityDay {
+  userId     String   @map("user_id") @db.Uuid
+  localDate  DateTime @map("local_date") @db.Date
+  mealsLogged Int     @default(0) @map("meals_logged")
+  measurements Int    @default(0)
+  workouts   Int      @default(0)
+  xpEarned   Int      @default(0) @map("xp_earned")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, localDate])
+  @@map("activity_days")
+}
+
+/// Защита от повторных операций (заголовок Idempotency-Key).
+model IdempotencyKey {
+  userId       String   @map("user_id") @db.Uuid
+  key          String
+  route        String
+  requestHash  String   @map("request_hash")
+  statusCode   Int      @map("status_code")
+  responseBody Json     @map("response_body")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@index([createdAt])
+  @@map("idempotency_keys")
+}
+
+/// Журнал значимых действий. Не содержит медицинских данных и содержимого записей.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Пользователь удаляется — запись аудита остаётся обезличенной.
+  userId    String?  @map("user_id") @db.Uuid
+  actorType String   @map("actor_type") // user | admin | system | bot
+  action    String
+  entity    String?
+  entityId  String?  @map("entity_id")
+  meta      Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}

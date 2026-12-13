@@ -1,0 +1,382 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays, localDateInTz } from "@form/shared";
+import {
+  ALL_CONSENTS,
+  INTERNAL_TOKEN,
+  ONBOARDING,
+  auth,
+  initDataFor,
+  loginTelegram,
+  onboard,
+  setup,
+  teardown,
+  type TestCtx,
+} from "./helpers.js";
+
+let ctx: TestCtx;
+let tokenA: string;
+let tokenB: string;
+const today = () => localDateInTz(new Date(), "Europe/Moscow");
+
+async function findFood(token: string, q: string) {
+  const r = await ctx.app.inject({ method: "GET", url: `/v1/foods/search?q=${encodeURIComponent(q)}`, headers: auth(token) });
+  return r.json<{ items: { id: string; nameRu: string }[] }>().items[0]!;
+}
+
+beforeAll(async () => {
+  ctx = await setup();
+  tokenA = await loginTelegram(ctx.app, 1001);
+  tokenB = await loginTelegram(ctx.app, 1002);
+});
+afterAll(async () => teardown(ctx));
+
+describe("авторизация", () => {
+  it("без токена — 401", async () => {
+    const r = await ctx.app.inject({ method: "GET", url: "/v1/me" });
+    expect(r.statusCode).toBe(401);
+    expect(r.json().error.code).toBe("unauthorized");
+  });
+
+  it("поддельный initData — 401", async () => {
+    const bad = initDataFor(1001).replace(/hash=[0-9a-f]+/, `hash=${"0".repeat(64)}`);
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/auth/telegram", payload: { initData: bad } });
+    expect(r.statusCode).toBe(401);
+  });
+
+  it("устаревший initData — 401", async () => {
+    const old = initDataFor(1001, {}, Math.floor(Date.now() / 1000) - 200_000);
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/auth/telegram", payload: { initData: old } });
+    expect(r.statusCode).toBe(401);
+    expect(r.json().error.code).toBe("telegram_expired");
+  });
+
+  it("повторный вход возвращает того же пользователя", async () => {
+    const t2 = await loginTelegram(ctx.app, 1001);
+    const a = (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(tokenA) })).json();
+    const b = (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(t2) })).json();
+    expect(a.id).toBe(b.id);
+    expect(a.isDemo).toBe(false);
+  });
+
+  it("DEV-вход отключается флагом", async () => {
+    const off = await setup({ DEV_AUTH_ENABLED: "false" });
+    const r = await off.app.inject({ method: "POST", url: "/v1/auth/dev" });
+    expect(r.statusCode).toBe(404);
+    await teardown(off);
+    // setup() очищает БД — заново логиним пользователей основного набора
+    tokenA = await loginTelegram(ctx.app, 1001);
+    tokenB = await loginTelegram(ctx.app, 1002);
+  });
+});
+
+describe("анкета и норма", () => {
+  it("без обязательных согласий анкета не сохраняется", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/profile/onboarding", headers: auth(tokenA), payload: ONBOARDING });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error.code).toBe("consent_required");
+  });
+
+  it("медицинские данные требуют отдельного согласия", async () => {
+    await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(tokenA), payload: { consents: ALL_CONSENTS } });
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/profile/onboarding",
+      headers: auth(tokenA),
+      payload: { ...ONBOARDING, healthFlags: ["lower_back_discomfort"] },
+    });
+    expect(r.statusCode).toBe(403);
+  });
+
+  it("анкета рассчитывает норму кодом (демо-профиль)", async () => {
+    const res = await onboard(ctx.app, tokenA);
+    expect(res.targetRecalculated).toBe(true);
+    const t = (await ctx.app.inject({ method: "GET", url: "/v1/nutrition/targets", headers: auth(tokenA) })).json().target;
+    expect(t.kcal).toBe(2710);
+    expect(t.proteinG).toBe(178);
+    expect(t.bmr).toBe(1925);
+    expect(t.isManual).toBe(false);
+  });
+
+  it("невалидная анкета — 400 с деталями", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/profile/onboarding", headers: auth(tokenA), payload: { ...ONBOARDING, ageYears: 16 } });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error.code).toBe("validation_error");
+  });
+
+  it("ручная норма сохраняется и не перезаписывается при правке анкеты", async () => {
+    const put = await ctx.app.inject({
+      method: "PUT",
+      url: "/v1/nutrition/targets",
+      headers: auth(tokenA),
+      payload: { kcal: 2500, proteinG: 180, fatG: 70, carbsG: 293 },
+    });
+    expect(put.statusCode).toBe(200);
+    expect(put.json().check.ok).toBe(true);
+    const patch = await ctx.app.inject({ method: "PATCH", url: "/v1/profile", headers: auth(tokenA), payload: { avgSteps: 12000 } });
+    expect(patch.json().manualTargetKept).toBe(true);
+    const t = (await ctx.app.inject({ method: "GET", url: "/v1/nutrition/targets", headers: auth(tokenA) })).json().target;
+    expect(t.kcal).toBe(2500);
+    expect(t.isManual).toBe(true);
+    // Явный пересчёт возвращает расчётную норму.
+    const re = await ctx.app.inject({ method: "POST", url: "/v1/nutrition/targets/recalculate", headers: auth(tokenA) });
+    expect(re.json().target.isManual).toBe(false);
+    expect(re.json().target.activityFactor).toBe(1.5);
+  });
+
+  it("слишком низкая ручная норма — предупреждение", async () => {
+    const put = await ctx.app.inject({ method: "PUT", url: "/v1/nutrition/targets", headers: auth(tokenA), payload: { kcal: 1200, proteinG: 50, fatG: 30, carbsG: 157 } });
+    expect(put.json().check.issues).toContain("below_floor");
+    await ctx.app.inject({ method: "POST", url: "/v1/nutrition/targets/recalculate", headers: auth(tokenA) });
+  });
+});
+
+describe("дневник питания", () => {
+  let itemId: string;
+
+  it("добавление продукта из справочника — КБЖУ считает сервер", async () => {
+    const chicken = await findFood(tokenA, "куриная грудка запечен");
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/meals/items",
+      headers: auth(tokenA),
+      payload: { date: today(), mealType: "lunch", foodId: chicken.id, grams: 200, weightState: "cooked", time: "13:00" },
+    });
+    expect(r.statusCode).toBe(201);
+    const item = r.json();
+    itemId = item.id;
+    expect(item.kcal).toBe(330);
+    expect(item.proteinG).toBe(62);
+    expect(item.localTime).toBe("13:00");
+  });
+
+  it("сырой/готовый вес: 300 г готового риса из сухого продукта = 100 г сухого", async () => {
+    const rice = await findFood(tokenA, "рис белый сухой");
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/meals/items",
+      headers: auth(tokenA),
+      payload: { date: today(), mealType: "lunch", foodId: rice.id, grams: 300, weightState: "cooked" },
+    });
+    expect(r.json().kcal).toBe(365);
+  });
+
+  it("итоги дня суммируются и сравниваются с нормой", async () => {
+    const d = (await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(tokenA) })).json();
+    expect(d.items).toHaveLength(2);
+    expect(d.totals.kcal).toBe(695);
+    expect(d.totalsByMeal.lunch.kcal).toBe(695);
+    expect(d.remaining.kcal).toBe(d.target.kcal - 695);
+  });
+
+  it("изменение граммовки пересчитывает КБЖУ и статистику", async () => {
+    const r = await ctx.app.inject({ method: "PATCH", url: `/v1/meals/items/${itemId}`, headers: auth(tokenA), payload: { grams: 100 } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().kcal).toBe(165);
+    const d = (await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(tokenA) })).json();
+    expect(d.totals.kcal).toBe(530);
+    const stats = (await ctx.app.inject({ method: "GET", url: `/v1/nutrition/stats?from=${addDays(today(), -6)}&to=${today()}`, headers: auth(tokenA) })).json();
+    expect(stats.days).toHaveLength(7);
+    expect(stats.average.kcal).toBe(530);
+    expect(stats.average.loggedDays).toBe(1);
+  });
+
+  it("перенос записи в другой приём пищи", async () => {
+    const r = await ctx.app.inject({ method: "PATCH", url: `/v1/meals/items/${itemId}`, headers: auth(tokenA), payload: { mealType: "dinner" } });
+    expect(r.json().mealType).toBe("dinner");
+  });
+
+  it("ручная запись и пропорциональный пересчёт при смене веса", async () => {
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/meals/items",
+      headers: auth(tokenA),
+      payload: { date: today(), mealType: "snack", grams: 100, manual: { name: "Домашний пирог", kcal: 300, proteinG: 6, fatG: 14, carbsG: 38 } },
+    });
+    expect(r.json().source).toBe("manual");
+    expect(r.json().isApproximate).toBe(true);
+    const p = await ctx.app.inject({ method: "PATCH", url: `/v1/meals/items/${r.json().id}`, headers: auth(tokenA), payload: { grams: 50 } });
+    expect(p.json().kcal).toBe(150);
+  });
+
+  it("Idempotency-Key: повтор не создаёт дубль", async () => {
+    const apple = await findFood(tokenA, "яблоко");
+    const req = {
+      method: "POST" as const,
+      url: "/v1/meals/items",
+      headers: { ...auth(tokenA), "idempotency-key": "test-key-apple-0001" },
+      payload: { date: today(), mealType: "snack", foodId: apple.id, grams: 150 },
+    };
+    const r1 = await ctx.app.inject(req);
+    const r2 = await ctx.app.inject(req);
+    expect(r1.statusCode).toBe(201);
+    expect(r2.statusCode).toBe(201);
+    expect(r2.headers["idempotent-replay"]).toBe("true");
+    expect(r2.json().id).toBe(r1.json().id);
+    const conflict = await ctx.app.inject({ ...req, payload: { ...req.payload, grams: 200 } });
+    expect(conflict.statusCode).toBe(422);
+    const d = (await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(tokenA) })).json();
+    expect(d.items.filter((i: { name: string }) => i.name === "Яблоко")).toHaveLength(1);
+  });
+
+  it("повторить приём пищи на другой день", async () => {
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/meals/repeat",
+      headers: auth(tokenA),
+      payload: { fromDate: today(), fromMealType: "lunch", toDate: addDays(today(), -1) },
+    });
+    expect(r.statusCode).toBe(201);
+    expect(r.json().items).toHaveLength(1);
+  });
+
+  it("запись в будущее запрещена", async () => {
+    const apple = await findFood(tokenA, "яблоко");
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/meals/items",
+      headers: auth(tokenA),
+      payload: { date: addDays(today(), 5), mealType: "snack", foodId: apple.id, grams: 100 },
+    });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it("свой продукт, избранное и недавние", async () => {
+    const c = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/foods",
+      headers: auth(tokenA),
+      payload: { nameRu: "Батончик протеиновый X", per100g: { kcal: 380, proteinG: 33, fatG: 12, carbsG: 35 }, source: "label" },
+    });
+    expect(c.statusCode).toBe(201);
+    const foodId = c.json().id;
+    expect((await ctx.app.inject({ method: "PUT", url: `/v1/foods/${foodId}/favorite`, headers: auth(tokenA) })).statusCode).toBe(204);
+    const favs = (await ctx.app.inject({ method: "GET", url: "/v1/foods/favorites", headers: auth(tokenA) })).json().items;
+    expect(favs.map((f: { id: string }) => f.id)).toContain(foodId);
+    const recent = (await ctx.app.inject({ method: "GET", url: "/v1/foods/recent", headers: auth(tokenA) })).json().items;
+    expect(recent.length).toBeGreaterThan(0);
+    // Пользователь B не видит чужой продукт
+    const s = (await ctx.app.inject({ method: "GET", url: `/v1/foods/search?q=${encodeURIComponent("батончик протеиновый")}`, headers: auth(tokenB) })).json();
+    expect(s.items).toHaveLength(0);
+    expect((await ctx.app.inject({ method: "GET", url: `/v1/foods/${foodId}`, headers: auth(tokenB) })).statusCode).toBe(404);
+  });
+
+  it("некорректная пищевая ценность отклоняется", async () => {
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/foods",
+      headers: auth(tokenA),
+      payload: { nameRu: "Ошибка", per100g: { kcal: 100, proteinG: 80, fatG: 30, carbsG: 10 } },
+    });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it("удаление записи", async () => {
+    expect((await ctx.app.inject({ method: "DELETE", url: `/v1/meals/items/${itemId}`, headers: auth(tokenA) })).statusCode).toBe(204);
+    expect((await ctx.app.inject({ method: "DELETE", url: `/v1/meals/items/${itemId}`, headers: auth(tokenA) })).statusCode).toBe(404);
+  });
+});
+
+describe("изоляция данных пользователей", () => {
+  it("B не может читать, менять и удалять записи A", async () => {
+    const day = (await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(tokenA) })).json();
+    const foreignId = day.items[0].id;
+    const dayB = (await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(tokenB) })).json();
+    expect(dayB.items).toHaveLength(0);
+    expect((await ctx.app.inject({ method: "PATCH", url: `/v1/meals/items/${foreignId}`, headers: auth(tokenB), payload: { grams: 1 } })).statusCode).toBe(404);
+    expect((await ctx.app.inject({ method: "DELETE", url: `/v1/meals/items/${foreignId}`, headers: auth(tokenB) })).statusCode).toBe(404);
+    const still = (await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(tokenA) })).json();
+    expect(still.items.map((i: { id: string }) => i.id)).toContain(foreignId);
+  });
+
+  it("одинаковые Idempotency-Key у разных пользователей не пересекаются", async () => {
+    await onboard(ctx.app, tokenB, { ...ONBOARDING, sex: "female", weightKg: 60, heightCm: 165, goal: "fat_loss" });
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/measurements",
+      headers: { ...auth(tokenB), "idempotency-key": "test-key-apple-0001" },
+      payload: { date: today(), weightKg: 60.2 },
+    });
+    expect(r.statusCode).toBe(201);
+    expect(r.json().measurement.weightKg).toBe(60.2);
+  });
+});
+
+describe("замеры и главная", () => {
+  it("замер учитывается на главной, расчётные показатели помечены", async () => {
+    await ctx.app.inject({ method: "POST", url: "/v1/measurements", headers: auth(tokenA), payload: { date: today(), weightKg: 88.5, waistCm: 91 } });
+    const h = (await ctx.app.inject({ method: "GET", url: "/v1/home", headers: auth(tokenA) })).json();
+    expect(h.metrics.weight.value).toBe(88.5);
+    expect(h.metrics.weight.change).toBe(-0.5);
+    expect(h.metrics.fatMass.isCalculated).toBe(true);
+    expect(h.metrics.fatMass.source).toBe("calculated");
+    expect(h.metrics.bodyFat.isCalculated).toBe(false);
+    expect(h.streakDays).toBeGreaterThanOrEqual(1);
+    expect(h.nextWorkout).toBeNull();
+  });
+
+  it("пустой замер отклоняется", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/measurements", headers: auth(tokenA), payload: { date: today() } });
+    expect(r.statusCode).toBe(400);
+  });
+});
+
+describe("внутренний API бота", () => {
+  it("без токена — 404, с токеном — регистрация", async () => {
+    expect((await ctx.app.inject({ method: "POST", url: "/v1/internal/bot/users", payload: { user: { id: 5 } } })).statusCode).toBe(404);
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/internal/bot/users",
+      headers: { "x-internal-token": INTERNAL_TOKEN },
+      payload: { user: { id: 1001, first_name: "Test" } },
+    });
+    expect(r.statusCode).toBe(200);
+    // Бот и Mini App видят одного и того же пользователя
+    const me = (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(tokenA) })).json();
+    expect(r.json().id).toBe(me.id);
+  });
+});
+
+describe("согласия и аккаунт", () => {
+  it("отзыв согласия на данные о здоровье удаляет их", async () => {
+    await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(tokenA), payload: { consents: [{ type: "health_data", granted: true, version: "2026-12" }] } });
+    const p = await ctx.app.inject({ method: "PATCH", url: "/v1/profile", headers: auth(tokenA), payload: { healthFlags: ["lower_back_discomfort"] } });
+    expect(p.statusCode).toBe(200);
+    expect(p.json().profile.healthFlags).toEqual(["lower_back_discomfort"]);
+    await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(tokenA), payload: { consents: [{ type: "health_data", granted: false, version: "2026-12" }] } });
+    const prof = (await ctx.app.inject({ method: "GET", url: "/v1/profile", headers: auth(tokenA) })).json();
+    expect(prof.healthFlags).toEqual([]);
+    const me = (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(tokenA) })).json();
+    expect(await ctx.db.healthConstraint.count({ where: { userId: me.id } })).toBe(0);
+  });
+
+  it("экспорт данных содержит только свои данные", async () => {
+    const r = await ctx.app.inject({ method: "GET", url: "/v1/account/export", headers: auth(tokenB) });
+    expect(r.statusCode).toBe(200);
+    const body = r.json();
+    expect(body.user.meals).toHaveLength(0);
+    expect(JSON.stringify(body)).not.toContain("Домашний пирог");
+  });
+
+  it("удаление аккаунта требует подтверждения и удаляет данные", async () => {
+    expect((await ctx.app.inject({ method: "DELETE", url: "/v1/account", headers: auth(tokenB), payload: {} })).statusCode).toBe(400);
+    const r = await ctx.app.inject({ method: "DELETE", url: "/v1/account", headers: auth(tokenB), payload: { confirm: "DELETE" } });
+    expect(r.statusCode).toBe(204);
+    expect((await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(tokenB) })).statusCode).toBe(401);
+    expect(await ctx.db.bodyMeasurement.count({ where: { weightKg: 60.2 } })).toBe(0);
+  });
+});
+
+describe("демо-режим", () => {
+  it("демо-пользователь изолирован и имеет синтетические данные", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/auth/dev" });
+    expect(r.statusCode).toBe(200);
+    const { token, user } = r.json();
+    expect(user.isDemo).toBe(true);
+    const prof = (await ctx.app.inject({ method: "GET", url: "/v1/profile", headers: auth(token) })).json();
+    expect(prof.heightCm).toBe(192);
+    expect(prof.goal).toBe("recomposition");
+    expect(prof.healthFlags).toContain("lower_back_discomfort");
+    const demoUser = await ctx.db.user.findFirstOrThrow({ where: { isDemo: true } });
+    expect(demoUser.telegramId).toBeNull();
+  });
+});

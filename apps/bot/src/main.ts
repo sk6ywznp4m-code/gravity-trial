@@ -1,0 +1,60 @@
+import { createServer } from "node:http";
+import { webhookCallback } from "grammy";
+import { Redis } from "ioredis";
+import { createApiClient } from "./api-client.js";
+import { COMMANDS, createBot } from "./bot.js";
+import { loadBotConfig } from "./config.js";
+import { MemoryDedupStore, RedisDedupStore, type DedupStore } from "./dedup.js";
+import { t } from "./texts.js";
+
+const config = loadBotConfig();
+
+let dedup: DedupStore = new MemoryDedupStore();
+if (config.REDIS_URL) {
+  const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
+  dedup = new RedisDedupStore(redis);
+} else if (config.NODE_ENV === "production") {
+  console.warn("REDIS_URL is not set: update deduplication works per-process only");
+}
+
+const bot = createBot({
+  token: config.TELEGRAM_BOT_TOKEN,
+  webAppUrl: config.WEB_APP_URL,
+  api: createApiClient(config.API_INTERNAL_URL, config.INTERNAL_API_TOKEN),
+  dedup,
+});
+
+const descriptions: Record<(typeof COMMANDS)[number], [string, string]> = {
+  start: ["Регистрация и запуск", "Sign up and start"],
+  app: ["Открыть приложение", "Open the app"],
+  food: ["Добавить питание", "Log food"],
+  workout: ["Тренировка", "Workout"],
+  progress: ["Мой прогресс", "My progress"],
+  coach: ["ИИ-тренер", "AI coach"],
+  settings: ["Настройки", "Settings"],
+  help: ["Помощь", "Help"],
+};
+await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][0] })), { language_code: "ru" });
+await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][1] })));
+if (config.WEB_APP_URL.startsWith("https://")) {
+  await bot.api.setChatMenuButton({ menu_button: { type: "web_app", text: t("ru", "openApp"), web_app: { url: config.WEB_APP_URL } } });
+}
+
+if (config.BOT_MODE === "webhook") {
+  const handle = webhookCallback(bot, "http", { secretToken: config.BOT_WEBHOOK_SECRET });
+  createServer((req, res) => {
+    if (req.method === "POST" && req.url === "/telegram/webhook") return void handle(req, res);
+    res.writeHead(req.url === "/health" ? 200 : 404).end();
+  }).listen(config.PORT, () => console.warn(`bot webhook server on :${config.PORT}`));
+  await bot.api.setWebhook(`${config.BOT_WEBHOOK_URL!.replace(/\/$/, "")}/telegram/webhook`, {
+    secret_token: config.BOT_WEBHOOK_SECRET,
+    allowed_updates: ["message", "callback_query"],
+  });
+} else {
+  await bot.api.deleteWebhook();
+  void bot.start({ allowed_updates: ["message", "callback_query"], onStart: (i) => console.warn(`bot @${i.username} polling`) });
+}
+
+const stop = () => void bot.stop().finally(() => process.exit(0));
+process.once("SIGINT", stop);
+process.once("SIGTERM", stop);
