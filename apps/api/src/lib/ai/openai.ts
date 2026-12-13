@@ -49,10 +49,10 @@ function bearerClient(opts: { apiKey: string; baseUrl: string; timeoutMs: number
         headers: { authorization: `Bearer ${opts.apiKey}`, ...(init.headers ?? {}) },
         signal: AbortSignal.timeout(opts.timeoutMs),
       });
-    } catch {
-      throw aiTimeoutError();
+    } catch (e) {
+      throw aiTimeoutError().withInternalDetail(`${opts.baseUrl} ${path}: ${String(e).slice(0, 200)}`);
     }
-    if (!res.ok) throw providerError(res.status);
+    if (!res.ok) throw providerError(res.status).withInternalDetail(`${opts.baseUrl} ${path}: HTTP ${res.status}`);
     try {
       return (await res.json()) as T;
     } catch {

@@ -61,6 +61,8 @@ const envSchema = z.object({
   /** Модель с поддержкой изображений (распознавание фото). */
   OPENAI_VISION_MODEL: z.string().default("gpt-4.1-mini"),
   OPENAI_TRANSCRIBE_MODEL: z.string().default("whisper-1"),
+  /** Самопроверка ИИ при запуске (один короткий запрос, результат — в журнал). */
+  AI_SELF_TEST: bool.default(true),
   AI_TIMEOUT_MS: z.coerce.number().int().min(5000).max(120000).default(45000),
   /** Дневные лимиты на пользователя (защита от расходов). */
   AI_DAILY_LIMIT_COACH: z.coerce.number().int().min(0).default(30),

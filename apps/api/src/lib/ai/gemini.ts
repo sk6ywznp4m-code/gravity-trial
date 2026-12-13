@@ -83,8 +83,9 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(opts.timeoutMs),
       });
-    } catch {
-      throw aiTimeoutError();
+    } catch (e) {
+      const why = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError") ? `no response in ${opts.timeoutMs} ms` : `network error: ${String(e)}`;
+      throw aiTimeoutError().withInternalDetail(`gemini ${model}: ${why}`);
     }
     let json: unknown = null;
     try {
@@ -182,4 +183,42 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
       return { text, usage: usageOf(opts.transcribeModel, res) };
     },
   };
+}
+
+/**
+ * Самопроверка при запуске (для журнала): доступна ли модель и сколько занимает короткий ответ.
+ * Ключ в журнал не попадает. Тратит один короткий запрос из лимита.
+ */
+export async function geminiSelfTest(opts: Pick<GeminiOptions, "apiKey" | "baseUrl" | "model" | "fetchImpl">): Promise<Record<string, unknown>> {
+  const doFetch = opts.fetchImpl ?? fetch;
+  const base = opts.baseUrl.replace(/\/$/, "");
+  const headers = { "content-type": "application/json", "x-goog-api-key": opts.apiKey };
+  const out: Record<string, unknown> = { model: opts.model };
+  const timed = async (label: string, url: string, init: RequestInit) => {
+    const t0 = Date.now();
+    try {
+      const res = await doFetch(url, { ...init, headers, signal: AbortSignal.timeout(30_000) });
+      const text = await res.text();
+      out[label] = { status: res.status, ms: Date.now() - t0, body: res.ok ? undefined : text.slice(0, 300) };
+      return res.ok ? (JSON.parse(text) as unknown) : null;
+    } catch (e) {
+      out[label] = { error: String(e).slice(0, 200), ms: Date.now() - t0 };
+      return null;
+    }
+  };
+  const list = (await timed("listModels", `${base}/models?pageSize=200`, { method: "GET" })) as { models?: { name?: string; supportedGenerationMethods?: string[] }[] } | null;
+  if (list?.models) {
+    const names = list.models.filter((m) => m.supportedGenerationMethods?.includes("generateContent")).map((m) => (m.name ?? "").replace(/^models\//, ""));
+    out.modelFound = names.includes(opts.model);
+    out.flashModels = names.filter((n) => n.includes("flash")).slice(0, 25);
+  }
+  const gen = (await timed("generate", `${base}/models/${encodeURIComponent(opts.model)}:generateContent`, {
+    method: "POST",
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Ответь одним словом: ок" }] }], generationConfig: { maxOutputTokens: 256 } }),
+  })) as GenerateResponse | null;
+  if (gen) {
+    out.finishReason = gen.candidates?.[0]?.finishReason;
+    out.usage = gen.usageMetadata;
+  }
+  return out;
 }
