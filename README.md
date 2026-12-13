@@ -127,6 +127,7 @@ Railway (https://railway.com) — хостинг, который сам соби
 **создание и запуск сервисов — ваше решение**, разработчик этого не делает без вашего подтверждения.
 
 Схема: один проект Railway, в нём 5 сервисов — **api** (сервер + Mini App), **bot**, **worker**, **Postgres**, **Redis**.
+Все три сервиса собираются из одного репозитория; что именно запускать, задаёт переменная `SERVICE_ROLE` (`api` по умолчанию, `bot`, `worker`).
 
 1. Зарегистрируйтесь на Railway через GitHub. **New Project → Deploy from GitHub repo** → выберите репозиторий.
    Это будет сервис **api**. В **Settings → Source** выберите ветку `claude/form-ai-fitness-app-e4vob0` (или `main` после слияния).
@@ -145,10 +146,11 @@ Railway (https://railway.com) — хостинг, который сам соби
    ```
 4. Сервис **api → Settings → Networking → Generate Domain**. Получите адрес вида `https://form-ai-production.up.railway.app`.
    Добавьте в Variables: `WEB_APP_URL=<этот адрес>`.
-5. Сервис **bot**: **New → GitHub Repo** → тот же репозиторий. В **Settings**:
-   - **Config-as-code → Railway Config File**: `deploy/railway.bot.json`;
-   - **Variables**:
+5. Сервис **bot**: на схеме проекта **+ Create → GitHub Repo** → тот же репозиторий.
+   В **Settings**: имя `bot`, ветка (Source → Branch) та же, что у api. Поле Config-as-code оставьте **пустым**.
+   **Variables**:
      ```
+     SERVICE_ROLE=bot
      NODE_ENV=production
      TELEGRAM_BOT_TOKEN=${{api.TELEGRAM_BOT_TOKEN}}
      INTERNAL_API_TOKEN=${{api.INTERNAL_API_TOKEN}}
@@ -158,8 +160,9 @@ Railway (https://railway.com) — хостинг, который сам соби
      BOT_MODE=polling
      ```
    Важно: бот должен работать **в одном экземпляре** (Replicas = 1), иначе Telegram вернёт ошибку конфликта.
-6. Сервис **worker**: так же из репозитория, файл конфигурации `deploy/railway.worker.json`, Variables:
+6. Сервис **worker**: так же из репозитория, имя `worker`, та же ветка, Config-as-code пустой. Variables:
    ```
+   SERVICE_ROLE=worker
    NODE_ENV=production
    DATABASE_URL=${{Postgres.DATABASE_URL}}
    REDIS_URL=${{Redis.REDIS_URL}}

@@ -34,10 +34,20 @@ const descriptions: Record<(typeof COMMANDS)[number], [string, string]> = {
   settings: ["Настройки", "Settings"],
   help: ["Помощь", "Help"],
 };
-await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][0] })), { language_code: "ru" });
-await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][1] })));
-if (config.WEB_APP_URL.startsWith("https://")) {
-  await bot.api.setChatMenuButton({ menu_button: { type: "web_app", text: t("ru", "openApp"), web_app: { url: config.WEB_APP_URL } } });
+// Хостинг (Railway) задаёт PORT и может проверять /health — отвечаем и в режиме polling.
+if (config.BOT_MODE === "polling" && process.env.PORT) {
+  createServer((req, res) => res.writeHead(req.url === "/health" ? 200 : 404).end()).listen(config.PORT);
+}
+
+// Команды и кнопка меню — оформление; сбой Telegram API здесь не должен останавливать бота.
+try {
+  await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][0] })), { language_code: "ru" });
+  await bot.api.setMyCommands(COMMANDS.map((c) => ({ command: c, description: descriptions[c][1] })));
+  if (config.WEB_APP_URL.startsWith("https://")) {
+    await bot.api.setChatMenuButton({ menu_button: { type: "web_app", text: t("ru", "openApp"), web_app: { url: config.WEB_APP_URL } } });
+  }
+} catch (err) {
+  console.error("bot setup (commands/menu button) failed:", (err as Error).message);
 }
 
 if (config.BOT_MODE === "webhook") {

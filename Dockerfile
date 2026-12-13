@@ -1,7 +1,7 @@
-# Один образ для всех сервисов FORM AI. Что запускать, задаётся командой старта:
-#   API + Mini App (по умолчанию):  миграции, затем node dist/server.js
-#   Бот:                            node /app/apps/bot/dist/main.js
-#   Воркер (фоновые задачи):        node /app/apps/worker/dist/main.js
+# Один образ для всех сервисов FORM AI. Что запускать, задаёт переменная SERVICE_ROLE:
+#   api (по умолчанию) — миграции, затем API + Mini App
+#   bot                — Telegram-бот
+#   worker             — фоновые задачи
 # Подробно — README.md, раздел «Railway».
 
 # Официальный образ Node.js. Зеркало public.ecr.aws реже упирается в лимиты Docker Hub;
@@ -47,8 +47,9 @@ COPY --from=build /app/apps/api/prisma.config.ts apps/api/prisma.config.ts
 COPY --from=build /app/apps/bot/dist apps/bot/dist
 COPY --from=build /app/apps/worker/dist apps/worker/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
+COPY docker/start.sh /app/docker/start.sh
 ENV NODE_ENV=production PORT=3000 WEB_DIST_DIR=/app/apps/web/dist
 USER node
 EXPOSE 3000
 WORKDIR /app/apps/api
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node dist/server.js"]
+CMD ["sh", "/app/docker/start.sh"]

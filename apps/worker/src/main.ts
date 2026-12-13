@@ -6,6 +6,7 @@
  *         тихих часов и защитой от дублей (jobId = userId:type:localDate).
  * Этап 2: очереди ИИ (распознавание фото, транскрипция).
  */
+import { createServer } from "node:http";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import pg from "pg";
@@ -18,6 +19,11 @@ const env = z
     IDEMPOTENCY_TTL_HOURS: z.coerce.number().int().min(1).default(48),
   })
   .parse(process.env);
+
+// Хостинг (Railway) задаёт PORT и может проверять /health.
+if (process.env.PORT) {
+  createServer((req, res) => res.writeHead(req.url === "/health" ? 200 : 404).end()).listen(Number(process.env.PORT));
+}
 
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2 });
@@ -45,6 +51,7 @@ const worker = new Worker(
 worker.on("completed", (job, result) => console.warn(`[worker] ${job.name} done`, result));
 worker.on("failed", (job, err) => console.error(`[worker] ${job?.name} failed: ${err.message}`));
 console.warn("[worker] started");
+
 
 const shutdown = async () => {
   await worker.close();
