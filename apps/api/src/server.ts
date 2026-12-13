@@ -52,7 +52,7 @@ if (config.aiProvider === "gemini" && config.AI_SELF_TEST) {
       apiKey: config.GEMINI_API_KEY,
       baseUrl: config.GEMINI_BASE_URL,
       model: config.GEMINI_MODEL,
-      probeModels: [config.GEMINI_MODEL, ...geminiFallbacks(config), "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"],
+      probeModels: [config.GEMINI_MODEL, ...geminiFallbacks(config)],
     });
     // Тот же путь, что у пользователя: разбор текста с JSON-схемой.
     const t0 = Date.now();
