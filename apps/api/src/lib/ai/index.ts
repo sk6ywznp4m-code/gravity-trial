@@ -50,6 +50,12 @@ export function asTranscriber(p: AiProvider): AiTranscriber | null {
   return { name: p.name, transcribe: (input) => transcribe(input) };
 }
 
+export function geminiFallbacks(config: AppConfig): string[] {
+  return config.GEMINI_FALLBACK_MODELS.split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+}
+
 function buildProvider(config: AppConfig, name: AiProviderName): AiProvider {
   switch (name) {
     case "gemini":
@@ -57,6 +63,7 @@ function buildProvider(config: AppConfig, name: AiProviderName): AiProvider {
         apiKey: config.GEMINI_API_KEY,
         baseUrl: config.GEMINI_BASE_URL,
         model: config.GEMINI_MODEL,
+        fallbackModels: geminiFallbacks(config),
         transcribeModel: config.GEMINI_TRANSCRIBE_MODEL || config.GEMINI_MODEL,
         timeoutMs: config.AI_TIMEOUT_MS,
       });

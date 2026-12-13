@@ -19,9 +19,13 @@ export interface GeminiOptions {
   apiKey: string;
   baseUrl: string;
   model: string;
+  /** Запасные модели: если основная не отвечает, перегружена или исчерпан её лимит — пробуем следующую. */
+  fallbackModels?: string[];
   /** Модель для расшифровки голоса (обычно та же). */
   transcribeModel: string;
   timeoutMs: number;
+  /** Сколько ждать одну модель, если есть запасные (по умолчанию 20 с). */
+  attemptTimeoutMs?: number;
   /** Для тестов: подмена fetch. */
   fetchImpl?: typeof fetch;
 }
@@ -74,17 +78,17 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
   const doFetch = opts.fetchImpl ?? fetch;
   const base = opts.baseUrl.replace(/\/$/, "");
 
-  async function generate(model: string, body: Record<string, unknown>): Promise<{ res: GenerateResponse; status: number; error: GeminiErrorBody | null }> {
+  async function generate(model: string, body: Record<string, unknown>, timeoutMs: number): Promise<{ res: GenerateResponse; status: number; error: GeminiErrorBody | null }> {
     let res: Response;
     try {
       res = await doFetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": opts.apiKey },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(opts.timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (e) {
-      const why = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError") ? `no response in ${opts.timeoutMs} ms` : `network error: ${String(e)}`;
+      const why = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError") ? `no response in ${timeoutMs} ms` : `network error: ${String(e)}`;
       throw aiTimeoutError().withInternalDetail(`gemini ${model}: ${why}`);
     }
     let json: unknown = null;
@@ -98,16 +102,46 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
   }
 
   /**
-   * Запрос с запасным вариантом: если модель не принимает расширенные настройки (схему ответа,
-   * уровень «размышлений») и отвечает 400 — повторяем один раз с базовыми настройками.
+   * Одна модель: если она не принимает расширенные настройки (схему ответа, уровень «размышлений»)
+   * и отвечает 400 — повторяем один раз с базовыми настройками.
    */
-  async function generateWithFallback(model: string, full: Record<string, unknown>, basic: Record<string, unknown>): Promise<GenerateResponse> {
-    let r = await generate(model, full);
+  async function generateOne(model: string, full: Record<string, unknown>, basic: Record<string, unknown>, timeoutMs: number): Promise<GenerateResponse> {
+    let r = await generate(model, full, timeoutMs);
     if (r.status === 400 && r.error?.error?.status === "INVALID_ARGUMENT" && !(r.error.error.details ?? []).some((d) => d.reason?.startsWith("API_KEY"))) {
-      r = await generate(model, basic);
+      r = await generate(model, basic, timeoutMs);
     }
-    if (r.error || r.status >= 400) throw geminiError(r.status, r.error);
+    if (r.error || r.status >= 400) throw geminiError(r.status, r.error).withInternalDetail(`gemini ${model}: HTTP ${r.status} ${r.error?.error?.status ?? ""} ${r.error?.error?.message ?? ""}`);
     return r.res;
+  }
+
+  // Модель, которая ответила последней, пробуется первой ещё 10 минут (чтобы не ждать зависшую каждый раз).
+  let preferred: { model: string; until: number } | null = null;
+  const RETRYABLE = new Set(["ai_timeout", "ai_busy", "ai_error"]);
+
+  /** Цепочка моделей: основная → запасные. Переход — при таймауте, перегрузке/лимите (429) и ошибках сервера. */
+  async function generateWithFallback(
+    primary: string,
+    full: (model: string) => Record<string, unknown>,
+    basic: Record<string, unknown>,
+  ): Promise<{ res: GenerateResponse; model: string }> {
+    let chain = [...new Set([primary, ...(opts.fallbackModels ?? [])].filter(Boolean))];
+    if (preferred && preferred.until > Date.now() && chain.includes(preferred.model)) chain = [preferred.model, ...chain.filter((m) => m !== preferred!.model)];
+    const perAttempt = chain.length > 1 ? Math.min(opts.timeoutMs, opts.attemptTimeoutMs ?? 20_000) : opts.timeoutMs;
+    const failures: string[] = [];
+    for (const [i, model] of chain.entries()) {
+      try {
+        const res = await generateOne(model, full(model), basic, perAttempt);
+        preferred = model === primary ? null : { model, until: Date.now() + 10 * 60_000 };
+        return { res, model };
+      } catch (e) {
+        if (!(e instanceof AppError) || !RETRYABLE.has(e.code) || i === chain.length - 1) {
+          if (e instanceof AppError && failures.length) e.withInternalDetail(`${failures.join("; ")}; ${e.internalDetail ?? ""}`);
+          throw e;
+        }
+        failures.push(e.internalDetail ?? `${model}: ${e.code}`);
+      }
+    }
+    throw aiBadResponse();
   }
 
   function textOf(res: GenerateResponse): string {
@@ -128,7 +162,9 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
     outputTokens: (res.usageMetadata?.candidatesTokenCount ?? 0) + (res.usageMetadata?.thoughtsTokenCount ?? 0),
   });
 
-  const thinking = { thinkingConfig: { thinkingLevel: "LOW" } };
+  /** Минимум «размышлений» для скорости: у моделей 2.x — бюджет 0, у новых — уровень LOW. */
+  const thinking = (model: string) =>
+    /^gemini-2\.\d+-flash/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : { thinkingConfig: { thinkingLevel: "LOW" } };
 
   return {
     name: "gemini",
@@ -140,13 +176,13 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
         systemInstruction: { parts: [{ text: FOOD_PARSE_SYSTEM_PROMPT }] },
         contents: [{ role: "user", parts }],
       };
-      const res = await generateWithFallback(
+      const { res, model } = await generateWithFallback(
         opts.model,
-        { ...common, generationConfig: { responseMimeType: "application/json", responseJsonSchema: GEMINI_FOOD_SCHEMA, temperature: 0.2, maxOutputTokens: 4096, ...thinking } },
+        (m) => ({ ...common, generationConfig: { responseMimeType: "application/json", responseJsonSchema: GEMINI_FOOD_SCHEMA, temperature: 0.2, maxOutputTokens: 4096, ...thinking(m) } }),
         { ...common, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } },
       );
-      if (res.candidates?.[0]?.finishReason === "MAX_TOKENS") throw aiBadResponse().withInternalDetail("gemini: MAX_TOKENS");
-      return { result: parseFoodJson(textOf(res), aiBadResponse), usage: usageOf(opts.model, res) };
+      if (res.candidates?.[0]?.finishReason === "MAX_TOKENS") throw aiBadResponse().withInternalDetail(`gemini ${model}: MAX_TOKENS`);
+      return { result: parseFoodJson(textOf(res), aiBadResponse), usage: usageOf(model, res) };
     },
 
     async chat({ system, messages }) {
@@ -154,14 +190,14 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
         systemInstruction: { parts: [{ text: system }] },
         contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
       };
-      const res = await generateWithFallback(
+      const { res, model } = await generateWithFallback(
         opts.model,
-        { ...common, generationConfig: { temperature: 0.5, maxOutputTokens: 4096, ...thinking } },
+        (m) => ({ ...common, generationConfig: { temperature: 0.5, maxOutputTokens: 4096, ...thinking(m) } }),
         { ...common, generationConfig: { temperature: 0.5 } },
       );
       const text = textOf(res);
       if (!text) throw new AppError(502, "ai_bad_response", "ИИ вернул пустой ответ. Попробуйте ещё раз.");
-      return { text, usage: usageOf(opts.model, res) };
+      return { text, usage: usageOf(model, res) };
     },
 
     async transcribe({ audio, mimeType, locale }) {
@@ -173,14 +209,14 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
           },
         ],
       };
-      const res = await generateWithFallback(
+      const { res, model } = await generateWithFallback(
         opts.transcribeModel,
-        { ...common, generationConfig: { temperature: 0, maxOutputTokens: 1024, ...thinking } },
+        (m) => ({ ...common, generationConfig: { temperature: 0, maxOutputTokens: 1024, ...thinking(m) } }),
         { ...common, generationConfig: { temperature: 0 } },
       );
       const text = textOf(res).replace(/^["«]|["»]$/g, "").trim();
       if (!text) throw new AppError(422, "ai_empty_audio", "Не удалось разобрать речь. Попробуйте записать ещё раз.");
-      return { text, usage: usageOf(opts.transcribeModel, res) };
+      return { text, usage: usageOf(model, res) };
     },
   };
 }
@@ -189,12 +225,12 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
  * Самопроверка при запуске (для журнала): доступна ли модель и сколько занимает короткий ответ.
  * Ключ в журнал не попадает. Тратит один короткий запрос из лимита.
  */
-export async function geminiSelfTest(opts: Pick<GeminiOptions, "apiKey" | "baseUrl" | "model" | "fetchImpl">): Promise<Record<string, unknown>> {
+export async function geminiSelfTest(opts: Pick<GeminiOptions, "apiKey" | "baseUrl" | "model" | "fetchImpl"> & { probeModels: string[] }): Promise<Record<string, unknown>> {
   const doFetch = opts.fetchImpl ?? fetch;
   const base = opts.baseUrl.replace(/\/$/, "");
   const headers = { "content-type": "application/json", "x-goog-api-key": opts.apiKey };
   const out: Record<string, unknown> = { model: opts.model };
-  const timed = async (label: string, url: string, init: RequestInit) => {
+  const timed = async (label: string, url: string, init: RequestInit): Promise<unknown> => {
     const t0 = Date.now();
     try {
       const res = await doFetch(url, { ...init, headers, signal: AbortSignal.timeout(30_000) });
@@ -212,13 +248,25 @@ export async function geminiSelfTest(opts: Pick<GeminiOptions, "apiKey" | "baseU
     out.modelFound = names.includes(opts.model);
     out.flashModels = names.filter((n) => n.includes("flash")).slice(0, 25);
   }
-  const gen = (await timed("generate", `${base}/models/${encodeURIComponent(opts.model)}:generateContent`, {
-    method: "POST",
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Ответь одним словом: ок" }] }], generationConfig: { maxOutputTokens: 256 } }),
-  })) as GenerateResponse | null;
-  if (gen) {
-    out.finishReason = gen.candidates?.[0]?.finishReason;
-    out.usage = gen.usageMetadata;
-  }
+  // Короткий запрос к каждой модели параллельно: видно, какие отвечают и как быстро.
+  const probes: Record<string, unknown> = {};
+  await Promise.all(
+    [...new Set(opts.probeModels)].map(async (model) => {
+      const t0 = Date.now();
+      try {
+        const res = await doFetch(`${base}/models/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Ответь одним словом: ок" }] }], generationConfig: { maxOutputTokens: 256 } }),
+          signal: AbortSignal.timeout(25_000),
+        });
+        const text = await res.text();
+        probes[model] = { status: res.status, ms: Date.now() - t0, ...(res.ok ? {} : { body: text.slice(0, 200) }) };
+      } catch (e) {
+        probes[model] = { error: String(e).slice(0, 100), ms: Date.now() - t0 };
+      }
+    }),
+  );
+  out.probes = probes;
   return out;
 }

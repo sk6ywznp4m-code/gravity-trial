@@ -302,3 +302,47 @@ describe("адаптер Claude (Anthropic)", () => {
     expect(claude(fakeFetch(200, {})).transcribe).toBeUndefined();
   });
 });
+
+describe("Gemini: запасные модели", () => {
+  /** Ответ зависит от модели в адресе; "hang" — модель не отвечает (таймаут). */
+  function byModel(map: Record<string, [number, unknown] | "hang">, calls: Call[] = []): typeof fetch {
+    return (async (url: string, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      const model = /models\/([^:]+):/.exec(String(url))![1]!;
+      const r = map[model];
+      if (!r || r === "hang") throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+      return new Response(JSON.stringify(r[1]), { status: r[0], headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+  }
+  const chain = (f: typeof fetch) =>
+    createGeminiProvider({ apiKey: "k", baseUrl: "https://g.test/v1beta", model: "main", fallbackModels: ["gemini-2.5-flash", "spare"], transcribeModel: "main", timeoutMs: 45_000, fetchImpl: f });
+
+  it("основная модель не отвечает → ответ запасной; её модель записывается в учёт", async () => {
+    const calls: Call[] = [];
+    const ai = chain(byModel({ main: "hang", "gemini-2.5-flash": [200, geminiOk(FOOD_JSON)] }, calls));
+    const r = await ai.parseFood({ text: "гречка", locale: "ru" });
+    expect(r.result.items).toHaveLength(1);
+    expect(r.usage.model).toBe("gemini-2.5-flash");
+    expect(calls.map((c) => /models\/([^:]+):/.exec(c.url)![1])).toEqual(["main", "gemini-2.5-flash"]);
+    // у моделей 2.x «размышления» выключаются бюджетом 0, а не уровнем
+    expect(JSON.parse(calls[1]!.init.body as string).generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    // следующая попытка сразу идёт в сработавшую модель
+    await ai.parseFood({ text: "гречка", locale: "ru" });
+    expect(/models\/([^:]+):/.exec(calls[2]!.url)![1]).toBe("gemini-2.5-flash");
+  });
+
+  it("исчерпан лимит основной модели (429) → следующая", async () => {
+    const ai = chain(byModel({ main: [429, { error: { status: "RESOURCE_EXHAUSTED" } }], "gemini-2.5-flash": [500, {}], spare: [200, geminiOk("привет")] }));
+    const r = await ai.chat({ system: "s", messages: [{ role: "user", content: "x" }] });
+    expect(r).toMatchObject({ text: "привет", usage: { model: "spare" } });
+  });
+
+  it("все модели недоступны — понятная ошибка с подробностями для журнала; отказ по содержимому не перебирает модели", async () => {
+    const err = await chain(byModel({})).chat({ system: "s", messages: [] }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ code: "ai_timeout" });
+    expect((err as { internalDetail: string }).internalDetail).toContain("main");
+    const calls: Call[] = [];
+    await expect(chain(byModel({ main: [200, { promptFeedback: { blockReason: "SAFETY" } }] }, calls)).chat({ system: "s", messages: [] })).rejects.toMatchObject({ code: "ai_rejected" });
+    expect(calls).toHaveLength(1);
+  });
+});

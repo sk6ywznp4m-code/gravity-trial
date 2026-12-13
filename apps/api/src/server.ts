@@ -3,6 +3,7 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db.js";
 import { geminiSelfTest } from "./lib/ai/gemini.js";
+import { geminiFallbacks } from "./lib/ai/index.js";
 import { seedReferenceFoods } from "./services/reference-foods.js";
 
 const config = loadConfig();
@@ -47,7 +48,12 @@ await app.listen({ port: config.PORT, host: config.HOST });
 // Самопроверка ИИ в фоне (не задерживает запуск): результат — в журнале, без ключа.
 if (config.aiProvider === "gemini" && config.AI_SELF_TEST) {
   void (async () => {
-    const r = await geminiSelfTest({ apiKey: config.GEMINI_API_KEY, baseUrl: config.GEMINI_BASE_URL, model: config.GEMINI_MODEL });
+    const r = await geminiSelfTest({
+      apiKey: config.GEMINI_API_KEY,
+      baseUrl: config.GEMINI_BASE_URL,
+      model: config.GEMINI_MODEL,
+      probeModels: [config.GEMINI_MODEL, ...geminiFallbacks(config), "gemini-3.8-flash", "gemini-flash-latest", "gemini-flash-lite-latest"],
+    });
     // Тот же путь, что у пользователя: разбор текста с JSON-схемой.
     const t0 = Date.now();
     try {

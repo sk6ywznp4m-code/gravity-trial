@@ -41,7 +41,9 @@ const envSchema = z.object({
   AI_TRANSCRIBE_PROVIDER: z.enum(["gemini", "groq", "openai", "none", ""]).default(""),
   GEMINI_API_KEY: z.string().optional().default(""),
   GEMINI_BASE_URL: z.string().url().default("https://generativelanguage.googleapis.com/v1beta"),
-  GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.5-flash"),
+  /** Запасные модели через запятую: если основная не отвечает или исчерпан её бесплатный лимит. Пусто — без запасных. */
+  GEMINI_FALLBACK_MODELS: z.string().default("gemini-2.5-flash,gemini-3.5-flash-lite,gemini-2.5-flash-lite"),
   /** Модель для расшифровки голоса; пусто — та же, что GEMINI_MODEL. */
   GEMINI_TRANSCRIBE_MODEL: z.string().optional().default(""),
   /**

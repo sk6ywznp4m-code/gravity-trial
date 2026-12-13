@@ -12,7 +12,7 @@ export class AppError extends Error {
   internalDetail?: string;
 
   withInternalDetail(detail: string): this {
-    this.internalDetail = detail.slice(0, 500);
+    this.internalDetail = detail.slice(0, 1200);
     return this;
   }
 }
