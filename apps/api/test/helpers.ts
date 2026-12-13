@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createDb, type Db } from "../src/db.js";
-import type { AiProvider } from "../src/lib/ai/index.js";
+import type { AiService } from "../src/lib/ai/index.js";
 import { signInitDataForTest } from "../src/lib/telegram-auth.js";
 import { seedReferenceFoods } from "../src/services/reference-foods.js";
 
@@ -25,7 +25,7 @@ export interface TestCtx {
   db: Db;
 }
 
-export async function setup(overrides: Record<string, string> = {}, opts: { ai?: AiProvider | null } = {}): Promise<TestCtx> {
+export async function setup(overrides: Record<string, string> = {}, opts: { ai?: AiService | null } = {}): Promise<TestCtx> {
   const url = testDatabaseUrl();
   const config = loadConfig({
     NODE_ENV: "test",

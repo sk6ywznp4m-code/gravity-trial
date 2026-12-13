@@ -19,7 +19,7 @@ import type { Redis } from "ioredis";
 import type { AppConfig } from "./config.js";
 import type { Db } from "./db.js";
 import { Prisma } from "./db.js";
-import { createAiProvider, type AiProvider } from "./lib/ai/index.js";
+import { createAiService, type AiService } from "./lib/ai/index.js";
 import { AppError } from "./lib/errors.js";
 import { registerRoutes } from "./routes/index.js";
 
@@ -28,7 +28,7 @@ declare module "fastify" {
     db: Db;
     config: AppConfig;
     /** Поставщик ИИ; null — ИИ не подключён (в production без ключа). */
-    ai: AiProvider | null;
+    ai: AiService | null;
     authenticate: (req: FastifyRequest) => Promise<void>;
   }
   interface FastifyRequest {
@@ -49,7 +49,7 @@ export interface BuildAppOptions {
   redis?: Redis | null;
   logger?: boolean;
   /** Подмена поставщика ИИ (тесты). По умолчанию — по конфигурации. */
-  ai?: AiProvider | null;
+  ai?: AiService | null;
 }
 
 /** Поля, которые никогда не попадают в логи. */
@@ -73,7 +73,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   app.setSerializerCompiler(serializerCompiler);
   app.decorate("db", db);
   app.decorate("config", config);
-  app.decorate("ai", opts.ai === undefined ? createAiProvider(config) : opts.ai);
+  app.decorate("ai", opts.ai === undefined ? createAiService(config) : opts.ai);
   app.decorateRequest("userId", "");
 
   // Mini App открывается во фрейме Telegram Web, поэтому X-Frame-Options отключён,
@@ -147,6 +147,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
 
   app.setErrorHandler((err: FastifyError | AppError | Error, req, reply) => {
     if (err instanceof AppError) {
+      if (err.internalDetail) req.log.warn({ code: err.code, detail: err.internalDetail }, "upstream service error");
       return reply.code(err.statusCode).send({ error: { code: err.code, message: err.message, details: err.details } });
     }
     if (hasZodFastifySchemaValidationErrors(err)) {

@@ -1,6 +1,14 @@
-import { aiFoodParseSchema } from "@form/shared";
 import { AppError } from "../errors.js";
-import { FOOD_PARSE_JSON_SCHEMA, FOOD_PARSE_SYSTEM_PROMPT, type AiProvider, type AiUsageInfo } from "./provider.js";
+import {
+  FOOD_PARSE_JSON_SCHEMA,
+  FOOD_PARSE_SYSTEM_PROMPT,
+  foodParseUserText,
+  parseFoodJson,
+  type AiProvider,
+  type AiTranscriber,
+  type AiTranscriberName,
+  type AiUsageInfo,
+} from "./provider.js";
 
 export interface OpenAiOptions {
   apiKey: string;
@@ -19,18 +27,21 @@ interface ChatCompletion {
 }
 
 /** Перевод ошибок поставщика в понятные коды API (без утечки деталей ключа и запроса). */
-function providerError(status: number): AppError {
+export function providerError(status: number): AppError {
   if (status === 429) return new AppError(503, "ai_busy", "ИИ сейчас перегружен или исчерпан лимит поставщика. Попробуйте позже.");
   if (status === 401 || status === 403) return new AppError(503, "ai_not_configured", "Ключ ИИ недействителен. Обратитесь к администратору.");
   if (status === 400) return new AppError(422, "ai_rejected", "ИИ не смог обработать запрос. Попробуйте другое фото или описание.");
   return new AppError(502, "ai_error", "ИИ временно недоступен. Попробуйте позже.");
 }
 
-export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
+export const aiTimeoutError = () => new AppError(504, "ai_timeout", "ИИ не ответил вовремя. Попробуйте ещё раз.");
+export const aiBadResponse = () => new AppError(502, "ai_bad_response", "ИИ вернул некорректный ответ. Попробуйте ещё раз.");
+
+/** Запрос к OpenAI-совместимому API (OpenAI, Groq). */
+function bearerClient(opts: { apiKey: string; baseUrl: string; timeoutMs: number; fetchImpl?: typeof fetch }) {
   const doFetch = opts.fetchImpl ?? fetch;
   const url = (p: string) => `${opts.baseUrl.replace(/\/$/, "")}${p}`;
-
-  async function request<T>(path: string, init: RequestInit): Promise<T> {
+  return async function request<T>(path: string, init: RequestInit): Promise<T> {
     let res: Response;
     try {
       res = await doFetch(url(path), {
@@ -39,11 +50,54 @@ export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
         signal: AbortSignal.timeout(opts.timeoutMs),
       });
     } catch {
-      throw new AppError(504, "ai_timeout", "ИИ не ответил вовремя. Попробуйте ещё раз.");
+      throw aiTimeoutError();
     }
     if (!res.ok) throw providerError(res.status);
-    return (await res.json()) as T;
-  }
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw aiBadResponse();
+    }
+  };
+}
+
+function audioExt(mimeType: string): string {
+  if (mimeType.includes("ogg")) return "ogg";
+  if (mimeType.includes("mp4") || mimeType.includes("m4a") || mimeType.includes("aac")) return "m4a";
+  if (mimeType.includes("mpeg")) return "mp3";
+  if (mimeType.includes("wav")) return "wav";
+  return "webm";
+}
+
+/** Расшифровка голоса через OpenAI-совместимый /audio/transcriptions (OpenAI Whisper или Groq). */
+export function createWhisperTranscriber(opts: {
+  name: Extract<AiTranscriberName, "openai" | "groq">;
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  timeoutMs: number;
+  fetchImpl?: typeof fetch;
+}): AiTranscriber {
+  const request = bearerClient(opts);
+  return {
+    name: opts.name,
+    async transcribe({ audio, mimeType, locale }) {
+      const form = new FormData();
+      form.append("file", new Blob([new Uint8Array(audio)], { type: mimeType }), `voice.${audioExt(mimeType)}`);
+      form.append("model", opts.model);
+      form.append("language", locale);
+      form.append("response_format", "json");
+      const r = await request<{ text?: string; duration?: number }>("/audio/transcriptions", { method: "POST", body: form });
+      const text = r.text?.trim();
+      if (!text) throw new AppError(422, "ai_empty_audio", "Не удалось разобрать речь. Попробуйте записать ещё раз.");
+      return { text, usage: { model: opts.model, inputTokens: 0, outputTokens: 0, audioSeconds: r.duration ?? null } };
+    },
+  };
+}
+
+export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
+  const request = bearerClient(opts);
+  const whisper = createWhisperTranscriber({ ...opts, name: "openai", model: opts.transcribeModel });
 
   const usageOf = (model: string, c: ChatCompletion): AiUsageInfo => ({
     model,
@@ -56,9 +110,7 @@ export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
 
     async parseFood({ text, imageDataUrl, locale }) {
       const model = imageDataUrl ? opts.visionModel : opts.model;
-      const userContent: unknown[] = [];
-      const lang = locale === "en" ? "Язык пользователя: английский (note — по-английски)." : "Язык пользователя: русский.";
-      userContent.push({ type: "text", text: `${lang}\n${text ? `Описание пользователя: ${text}` : "Определи еду на фото."}` });
+      const userContent: unknown[] = [{ type: "text", text: foodParseUserText(text, locale) }];
       if (imageDataUrl) userContent.push({ type: "image_url", image_url: { url: imageDataUrl, detail: "auto" } });
 
       const c = await request<ChatCompletion>("/chat/completions", {
@@ -76,15 +128,7 @@ export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
       });
       const msg = c.choices?.[0]?.message;
       if (msg?.refusal) throw new AppError(422, "ai_rejected", "ИИ отказался обрабатывать этот запрос.");
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(msg?.content ?? "");
-      } catch {
-        throw new AppError(502, "ai_bad_response", "ИИ вернул некорректный ответ. Попробуйте ещё раз.");
-      }
-      const r = aiFoodParseSchema.safeParse(parsed);
-      if (!r.success) throw new AppError(502, "ai_bad_response", "ИИ вернул некорректный ответ. Попробуйте ещё раз.");
-      return { result: r.data, usage: usageOf(model, c) };
+      return { result: parseFoodJson(msg?.content, aiBadResponse), usage: usageOf(model, c) };
     },
 
     async chat({ system, messages }) {
@@ -103,17 +147,6 @@ export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
       return { text, usage: usageOf(opts.model, c) };
     },
 
-    async transcribe({ audio, mimeType, locale }) {
-      const ext = mimeType.includes("ogg") ? "ogg" : mimeType.includes("mp4") || mimeType.includes("m4a") || mimeType.includes("aac") ? "m4a" : mimeType.includes("mpeg") ? "mp3" : mimeType.includes("wav") ? "wav" : "webm";
-      const form = new FormData();
-      form.append("file", new Blob([new Uint8Array(audio)], { type: mimeType }), `voice.${ext}`);
-      form.append("model", opts.transcribeModel);
-      form.append("language", locale);
-      form.append("response_format", "json");
-      const r = await request<{ text?: string; duration?: number }>("/audio/transcriptions", { method: "POST", body: form });
-      const text = r.text?.trim();
-      if (!text) throw new AppError(422, "ai_empty_audio", "Не удалось разобрать речь. Попробуйте записать ещё раз.");
-      return { text, usage: { model: opts.transcribeModel, inputTokens: 0, outputTokens: 0, audioSeconds: r.duration ?? null } };
-    },
+    transcribe: whisper.transcribe,
   };
 }

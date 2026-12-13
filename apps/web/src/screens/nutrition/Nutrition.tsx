@@ -180,7 +180,12 @@ export function NutritionScreen({ today }: { today: string }) {
       <div className="mb-4 grid grid-cols-4 gap-2">
         {[
           { icon: Camera, label: t("nutrition.quickPhoto"), id: "photo", onClick: () => gate.run(() => photoInput.current?.click()) },
-          { icon: Mic, label: t("nutrition.quickVoice"), id: "voice", onClick: () => gate.run(() => setVoiceOpen(true)) },
+          {
+            icon: Mic,
+            label: t("nutrition.quickVoice"),
+            id: "voice",
+            onClick: () => (gate.status?.enabled && !gate.status.voiceEnabled ? toast(t("ai.errors.ai_voice_unavailable"), "error") : gate.run(() => setVoiceOpen(true))),
+          },
           { icon: Type, label: t("nutrition.quickText"), id: "text", onClick: () => gate.run(() => setTextOpen(true)) },
         ].map(({ icon: Icon, label, id, onClick }) => (
           <button
@@ -188,7 +193,7 @@ export function NutritionScreen({ today }: { today: string }) {
             onClick={onClick}
             disabled={photoBusy}
             data-testid={`quick-${id}`}
-            className={cx("flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-card active:scale-95", gate.status?.enabled === false ? "text-ink-3 opacity-60" : "text-ink")}
+            className={cx("flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-card active:scale-95", gate.status?.enabled === false || (id === "voice" && gate.status?.voiceEnabled === false) ? "text-ink-3 opacity-60" : "text-ink")}
           >
             {id === "photo" && photoBusy ? <Spinner className="size-5" /> : <Icon className="size-5" />}
             <span className="text-[11px]">{label}</span>

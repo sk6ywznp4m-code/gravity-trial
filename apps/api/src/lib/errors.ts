@@ -7,6 +7,14 @@ export class AppError extends Error {
   ) {
     super(message);
   }
+
+  /** Подробности только для журнала сервера (клиенту не отдаются): например, ответ внешнего сервиса. */
+  internalDetail?: string;
+
+  withInternalDetail(detail: string): this {
+    this.internalDetail = detail.slice(0, 500);
+    return this;
+  }
 }
 
 export const notFound = (entity = "resource") => new AppError(404, "not_found", `${entity} not found`);

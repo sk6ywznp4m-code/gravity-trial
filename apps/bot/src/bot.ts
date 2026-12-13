@@ -136,11 +136,13 @@ export function createBot(opts: CreateBotOptions): Bot {
         ? "aiConsentNeeded"
         : result.code === "ai_not_configured"
           ? "aiNotConfigured"
-          : result.code === "ai_limit_reached"
-            ? "aiLimit"
-            : result.code === "user_not_found"
-              ? "needStart"
-              : "aiFailed";
+          : result.code === "ai_voice_unavailable"
+            ? "voiceUnavailable"
+            : result.code === "ai_limit_reached"
+              ? "aiLimit"
+              : result.code === "user_not_found"
+                ? "needStart"
+                : "aiFailed";
     if (key === "aiFailed") console.error("recognize error code:", result.code);
     await ctx.reply(t(l, key), { reply_markup: key === "aiLimit" || key === "needStart" ? undefined : open(ctx, "nutrition") });
   };

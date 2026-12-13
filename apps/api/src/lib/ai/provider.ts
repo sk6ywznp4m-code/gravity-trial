@@ -1,4 +1,4 @@
-import type { AiFoodParse } from "@form/shared";
+import { aiFoodParseSchema, type AiFoodParse } from "@form/shared";
 
 /** Расход одного обращения к ИИ (для лимитов и учёта стоимости). */
 export interface AiUsageInfo {
@@ -15,18 +15,45 @@ export interface ChatMessage {
 
 export type Locale = "ru" | "en";
 
+export type AiProviderName = "openai" | "gemini" | "anthropic" | "dev";
+export type AiTranscriberName = "openai" | "gemini" | "groq" | "dev";
+
+/** Расшифровка голоса (отдельно: у Claude её нет, поэтому голос может идти через другого поставщика). */
+export interface AiTranscriber {
+  readonly name: AiTranscriberName;
+  transcribe(input: { audio: Buffer; mimeType: string; locale: Locale }): Promise<{ text: string; usage: AiUsageInfo }>;
+}
+
 /**
- * Интерфейс поставщика ИИ. Реализации: OpenAI (настоящий) и DEV (тестовый, без сети).
- * Новые поставщики (другие модели) подключаются реализацией этого интерфейса.
+ * Интерфейс поставщика ИИ. Реализации: Google Gemini, Anthropic Claude, OpenAI и DEV (тестовый, без сети).
+ * Новые поставщики подключаются реализацией этого интерфейса.
  */
 export interface AiProvider {
-  readonly name: "openai" | "dev";
+  readonly name: AiProviderName;
   /** Разбор еды: текст пользователя и/или фото (data URL). Возвращает только позиции и граммы. */
   parseFood(input: { text?: string | null; imageDataUrl?: string | null; locale: Locale }): Promise<{ result: AiFoodParse; usage: AiUsageInfo }>;
   /** Ответ ИИ-тренера. */
   chat(input: { system: string; messages: ChatMessage[] }): Promise<{ text: string; usage: AiUsageInfo }>;
-  /** Расшифровка голоса. */
-  transcribe(input: { audio: Buffer; mimeType: string; locale: Locale }): Promise<{ text: string; usage: AiUsageInfo }>;
+  /** Расшифровка голоса (если поставщик умеет). */
+  transcribe?: AiTranscriber["transcribe"];
+}
+
+/**
+ * Собранный ИИ приложения: основной поставщик + расшифровка голоса (может быть другим поставщиком)
+ * + сведения для согласия пользователя (кому передаются данные).
+ */
+export interface AiService {
+  readonly name: AiProviderName;
+  parseFood: AiProvider["parseFood"];
+  chat: AiProvider["chat"];
+  /** null — голосовой ввод выключен. */
+  transcriber: AiTranscriber | null;
+  /** Названия получателей данных для текста согласия. */
+  processors: string[];
+  /** Поставщик может использовать данные для улучшения своих продуктов (бесплатный тариф Gemini). */
+  dataUsedForTraining: boolean;
+  /** Версия согласия: меняется при смене поставщика, и согласие запрашивается заново. */
+  consentVersion: string;
 }
 
 export const FOOD_PARSE_SYSTEM_PROMPT = `Ты — модуль распознавания еды для дневника питания. Отвечай только JSON по заданной схеме.
@@ -79,3 +106,59 @@ export const FOOD_PARSE_JSON_SCHEMA = {
     },
   },
 } as const;
+
+/** Текст пользователя для разбора еды (одинаков для всех поставщиков). */
+export function foodParseUserText(text: string | null | undefined, locale: Locale): string {
+  const lang = locale === "en" ? "Язык пользователя: английский (note — по-английски)." : "Язык пользователя: русский.";
+  return `${lang}\n${text ? `Описание пользователя: ${text}` : "Определи еду на фото."}`;
+}
+
+/** Расшифровка голоса для разбора еды. */
+export function transcribePrompt(locale: Locale): string {
+  return locale === "en"
+    ? "Transcribe this voice message verbatim in English. Output only the spoken words, nothing else. If there is no speech, output an empty string."
+    : "Дословно расшифруй это голосовое сообщение на русском. Выведи только сказанные слова, без пояснений. Если речи нет — выведи пустую строку.";
+}
+
+/** Проверка JSON-ответа модели по схеме. Ошибка — понятный код для клиента. */
+export function parseFoodJson(raw: string | null | undefined, badResponse: () => Error): AiFoodParse {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse((raw ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+  } catch {
+    throw badResponse();
+  }
+  const r = aiFoodParseSchema.safeParse(parsed);
+  if (!r.success) throw badResponse();
+  return r.data;
+}
+
+/**
+ * Та же схема без «nullable»-типов (["string","null"]) — для поставщиков, которые их не понимают
+ * (Gemini): такие поля просто становятся необязательными.
+ */
+export function withoutNullableTypes(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withoutNullableTypes);
+  if (!schema || typeof schema !== "object") return schema;
+  const src = schema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  const optional = new Set<string>();
+  for (const [k, v] of Object.entries(src)) {
+    if (k === "type" && Array.isArray(v)) {
+      const types = v.filter((t) => t !== "null");
+      out.type = types.length === 1 ? types[0] : types;
+    } else if (k === "properties" && v && typeof v === "object") {
+      const props: Record<string, unknown> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+        const t = (pv as { type?: unknown } | null)?.type;
+        if (Array.isArray(t) && t.includes("null")) optional.add(pk);
+        props[pk] = withoutNullableTypes(pv);
+      }
+      out.properties = props;
+    } else {
+      out[k] = withoutNullableTypes(v);
+    }
+  }
+  if (Array.isArray(out.required)) out.required = (out.required as string[]).filter((r) => !optional.has(r));
+  return out;
+}

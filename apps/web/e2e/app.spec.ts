@@ -143,6 +143,8 @@ test.describe.serial("FORM AI — этапы 1–2", () => {
     await page.getByTestId("quick-text").click();
     // Без согласия на обработку ИИ запрос не отправляется
     await expect(page.getByTestId("ai-consent-sheet")).toBeVisible();
+    // В тестовом режиме честно сказано, что ИИ ненастоящий и данные никуда не уходят
+    await expect(page.getByTestId("ai-consent-lead")).toContainText("тестовый ИИ");
     await page.getByTestId("ai-consent-agree").click();
     await page.getByTestId("recognize-text-input").fill("яблоко 200 г");
     await page.getByTestId("recognize-text-submit").click();

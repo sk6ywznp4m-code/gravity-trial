@@ -7,7 +7,8 @@ import { PageHeader, Screen } from "../components/Shell";
 import { Badge, Button, Card, CenterSpinner, IconButton, NumberInput, SectionTitle, Segmented, Sheet, TextInput, Toggle, useToast } from "../components/ui";
 import { api, ApiError, setToken } from "../lib/api";
 import { fmt } from "../lib/format";
-import { keys, usePlanPreview, useProfile, useRecalculateTargets, useSetManualTargets, useTarget } from "../lib/queries";
+import { AiConsentSheet } from "../components/ai";
+import { keys, useAiStatus, usePlanPreview, useProfile, useRecalculateTargets, useSetManualTargets, useTarget } from "../lib/queries";
 import type { Route } from "../lib/router";
 import { useMe, useSession } from "../lib/session";
 import { bindBackButton } from "../lib/telegram";
@@ -51,8 +52,17 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
   };
 
   const qc = useQueryClient();
+  const aiStatus = useAiStatus().data;
+  const [aiConsentOpen, setAiConsentOpen] = useState(false);
+  /** Включение — через шторку с текстом согласия (там назван поставщик ИИ); отключение — сразу. */
   const setAiConsent = async (granted: boolean) => {
-    setMe(await api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "ai_processing", granted, version: CONSENT_VERSION }] } }));
+    if (granted) {
+      if (aiStatus?.enabled) setAiConsentOpen(true);
+      else toast(t("ai.notConfigured"), "error");
+      return;
+    }
+    const version = aiStatus?.consentVersion ?? me.consents.ai_processing?.version ?? CONSENT_VERSION;
+    setMe(await api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "ai_processing", granted: false, version }] } }));
     void qc.invalidateQueries({ queryKey: keys.aiStatus });
   };
 
@@ -135,12 +145,13 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
 
       <SectionTitle>{t("settings.privacy")}</SectionTitle>
       <Card className="!py-1">
-        <Toggle testId="toggle-ai-consent" label={t("settings.aiConsent")} checked={Boolean(me.consents.ai_processing?.granted)} onChange={(v) => void setAiConsent(v)} />
+        <Toggle testId="toggle-ai-consent" label={t("settings.aiConsent")} checked={aiStatus ? aiStatus.consentGiven : Boolean(me.consents.ai_processing?.granted)} onChange={(v) => void setAiConsent(v)} />
         <Toggle label={t("settings.healthConsent")} checked={Boolean(me.consents.health_data?.granted)} onChange={(v) => void setHealthConsent(v)} />
         {me.consents.health_data?.granted && <p className="-mt-1 pb-2 text-[12px] text-ink-3">{t("settings.revokeHealth")}</p>}
         <Row label={<span className="flex items-center gap-2"><Download className="size-4" /> {t("settings.export")}</span>} onClick={() => void exportData()} testId="export-data" />
         <Row label={<span className="flex items-center gap-2 text-danger"><Trash2 className="size-4" /> {t("settings.deleteAccount")}</span>} onClick={() => setDeleting(true)} testId="delete-account" />
       </Card>
+      <AiConsentSheet open={aiConsentOpen} onClose={() => setAiConsentOpen(false)} onGranted={() => setAiConsentOpen(false)} />
 
       <SectionTitle>{t("settings.about")}</SectionTitle>
       <p className="px-1 text-[13px] text-ink-3">{t("settings.disclaimer")}</p>

@@ -46,7 +46,7 @@ export const devProvider: AiProvider = {
   async chat({ messages }) {
     const last = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
     return {
-      text: `[DEV] Тестовый ответ ИИ-тренера. Вы написали: «${last.slice(0, 200)}». Настоящий ИИ-тренер заработает после подключения ключа OpenAI.`,
+      text: `[DEV] Тестовый ответ ИИ-тренера. Вы написали: «${last.slice(0, 200)}». Настоящий ИИ-тренер заработает после подключения ключа ИИ.`,
       usage,
     };
   },

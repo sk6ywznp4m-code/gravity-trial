@@ -1,6 +1,6 @@
 import type { CoachMessageDto } from "@form/shared";
 import type { Db } from "../db.js";
-import type { AiProvider } from "../lib/ai/index.js";
+import type { AiService } from "../lib/ai/index.js";
 import type { ChatMessage } from "../lib/ai/provider.js";
 import { getDiaryDay } from "./diary.js";
 import { getProfile } from "./profile.js";
@@ -62,7 +62,7 @@ export async function listCoachMessages(db: Db, userId: string, limit = 50): Pro
   return rows.reverse().map((m) => ({ id: m.id, role: m.role, text: m.content, createdAt: m.createdAt.toISOString() }));
 }
 
-export async function sendCoachMessage(db: Db, ai: AiProvider, userId: string, text: string) {
+export async function sendCoachMessage(db: Db, ai: AiService, userId: string, text: string) {
   const history = await db.aiMessage.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: HISTORY_FOR_MODEL });
   const messages: ChatMessage[] = [...history.reverse().map((m) => ({ role: m.role, content: m.content })), { role: "user", content: text }];
   const system = `${SAFETY_RULES}\n\nДанные пользователя:\n${await buildCoachContext(db, userId)}`;

@@ -114,7 +114,16 @@ export interface RecognitionDto {
 
 export interface AiStatusDto {
   enabled: boolean;
-  provider: "openai" | "dev" | null;
+  provider: "gemini" | "anthropic" | "openai" | "dev" | null;
+  /** Голосовой ввод доступен (есть поставщик расшифровки). */
+  voiceEnabled: boolean;
+  /** Кому передаются данные (названия компаний для текста согласия). Пусто для тестового ИИ. */
+  processors: string[];
+  /** Поставщик может использовать данные для улучшения своих продуктов (бесплатный тариф Gemini). */
+  dataUsedForTraining: boolean;
+  /** Версия согласия, которую нужно отправить при согласии (зависит от поставщика). */
+  consentVersion: string | null;
+  /** Согласие дано именно для текущего поставщика. */
   consentGiven: boolean;
   limits: Record<AiUsageKind, { used: number; limit: number }>;
 }

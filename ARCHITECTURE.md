@@ -114,8 +114,11 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 - **Уведомления:** воркер + BullMQ; планировщик с `jobId = userId:type:localDate` для защиты от дублей. Каналы: Telegram (этап 3), APNs/FCM (мобильные приложения).
 - **Хранилище файлов:** фото еды не хранятся; для фото прогресса тела (этап 4) — адаптер S3-совместимого хранилища.
 - **Внешние базы продуктов:** `food_products.source` / `external_key` / `is_verified` — готовы к USDA и Open Food Facts.
-- **ИИ (этап 2):** интерфейс `AiProvider` (`apps/api/src/lib/ai`) — `parseFood`, `chat`, `transcribe`; адаптеры OpenAI (fetch, строгий
-  JSON Schema) и DEV (без сети, только вне production). Сервисы `recognition.ts` (сопоставление со справочником, черновик, подтверждение
+- **ИИ (этап 2):** интерфейс `AiProvider` (`apps/api/src/lib/ai`) — `parseFood`, `chat`, `transcribe?`; адаптеры Google Gemini
+  (`gemini.ts`, REST generateContent, схема ответа без nullable-типов, повтор с базовыми настройками при 400), Anthropic Claude
+  (`anthropic.ts`, официальный SDK, структурированный вывод), OpenAI (fetch, строгий JSON Schema), расшифровка через Groq/OpenAI
+  (`createWhisperTranscriber`) и DEV (без сети, только вне production). `createAiService` собирает основной ИИ + расшифровку голоса
+  (`AiService`: получатели данных для согласия, версия согласия, `dataUsedForTraining`). Выбор — `config.ts` (`aiProvider`, `aiTranscriber`). Сервисы `recognition.ts` (сопоставление со справочником, черновик, подтверждение
   в транзакции), `coach.ts` (контекст и правила безопасности), `ai-usage.ts` (согласие, лимиты, учёт). Бот шлёт фото/голос во внутренний
   `POST /v1/internal/bot/recognitions` и даёт ссылку `?recognition=<id>#/nutrition` на проверку в Mini App.
 
@@ -125,6 +128,6 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 |---|---|---|
 | Модульные | `packages/shared/test` | Формулы, порции, даты/DST, тренды, серии, XP |
 | Интеграционные | `apps/api/test` | Реальный Fastify + тестовая PostgreSQL: вход, анкета, дневник, изоляция, согласия, экспорт/удаление, раздача Mini App |
-| ИИ | `apps/api/test/ai*.test.ts` | Распознавание (тестовый ИИ), подтверждение и повтор (409), согласия, лимиты, тренер и контекст здоровья, адаптер OpenAI с подменой fetch |
+| ИИ | `apps/api/test/ai*.test.ts` | Распознавание (тестовый ИИ), подтверждение и повтор (409), согласия, лимиты, тренер и контекст здоровья, адаптеры Gemini/Claude/OpenAI/Groq с подменой сети, выбор поставщика, версия согласия |
 | Бот | `apps/bot/test` | Команды, фото еды/тела, голос, ошибки ИИ, дедупликация (без сети) |
 | E2E | `apps/web/e2e` | Playwright, iPhone 13: онбординг, дневник, свой продукт, замеры, ручные цели, тема, подделка initData, DEV-режим |

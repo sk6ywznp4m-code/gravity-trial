@@ -14,7 +14,7 @@ import {
   type WeightState,
 } from "@form/shared";
 import type { Db, Prisma } from "../db.js";
-import type { AiProvider } from "../lib/ai/index.js";
+import type { AiService } from "../lib/ai/index.js";
 import type { Locale } from "../lib/ai/provider.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { recordActivity } from "./activity.js";
@@ -137,7 +137,7 @@ export function recognitionToDto(r: RecognitionRow): RecognitionDto {
 /** Распознаёт еду и сохраняет черновик. В дневник ничего не пишется до подтверждения. */
 export async function createRecognition(
   db: Db,
-  ai: AiProvider,
+  ai: AiService,
   userId: string,
   input: { kind: RecognitionKind; text?: string | null; imageDataUrl?: string | null; locale: Locale },
 ) {
@@ -247,13 +247,14 @@ export async function confirmRecognition(
 /** Голос: расшифровка → распознавание еды по тексту. Учитывает оба обращения к ИИ. */
 export async function transcribeAndRecognize(
   db: Db,
-  ai: AiProvider,
+  ai: AiService,
   userId: string,
   input: { audio: Buffer; mimeType: string; locale: Locale },
 ): Promise<RecognitionDto> {
   if (input.audio.length < 200) throw new AppError(422, "voice_empty", "Запись слишком короткая");
-  const t = await ai.transcribe(input);
-  await recordUsage(db, userId, "transcription", ai.name, t.usage);
+  if (!ai.transcriber) throw new AppError(503, "ai_voice_unavailable", "Голосовой ввод пока не подключён");
+  const t = await ai.transcriber.transcribe(input);
+  await recordUsage(db, userId, "transcription", ai.transcriber.name, t.usage);
   const text = t.text.trim().slice(0, 600);
   if (text.length < 2) throw new AppError(422, "voice_empty", "Не удалось разобрать речь — попробуйте ещё раз");
   const { recognition, usage } = await createRecognition(db, ai, userId, { kind: "voice", text, locale: input.locale });

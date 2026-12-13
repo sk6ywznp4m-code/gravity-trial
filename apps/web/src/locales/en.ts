@@ -289,7 +289,9 @@ const en: Messages = {
   },
   ai: {
     consentTitle: "AI processing",
-    consentLead: "To recognize food and answer as a coach, the app sends the following to its AI provider (OpenAI, USA):",
+    consentLead: "To recognize food and answer as a coach, the app sends the following to its AI provider ({{vendors}}, USA):",
+    consentLeadDev: "A test AI is active: nothing is sent anywhere and the answers are not real. When a real AI is connected, you will be asked again. What will be sent:",
+    consentTraining: "The free Google tier is used: Google may use the photos and texts you send to improve its products, and they may be reviewed by people. Don't send anything extra — faces, documents, personal data.",
     consentItems: "food photos, text or voice recordings you send;|your questions to the coach and a short profile summary: goal, body stats, daily target and today's intake.",
     consentStorage: "Photos and audio are not stored. Recognized items and the coach chat are kept in your account and can be deleted.",
     consentHealth: "Health restrictions are shared only if you allowed processing of health data.",
@@ -307,6 +309,7 @@ const en: Messages = {
       ai_rejected: "AI could not process this. Try another photo or description.",
       ai_bad_response: "AI returned an invalid answer. Please try again.",
       ai_error: "AI is temporarily unavailable",
+      ai_voice_unavailable: "Voice input is not connected yet. Describe the meal in text or send a photo.",
       voice_empty: "Could not understand the recording. Please try again.",
       ai_empty_audio: "Could not understand the recording. Please try again.",
       recognition_resolved: "This draft was already saved or discarded",

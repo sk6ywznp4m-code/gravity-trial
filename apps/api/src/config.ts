@@ -32,8 +32,28 @@ const envSchema = z.object({
   SEED_REFERENCE_FOODS: bool.default(true),
 
   // ── ИИ (этап 2) ──
-  /** openai — настоящий ИИ; dev — тестовый адаптер (только вне production); пусто — авто. */
-  AI_PROVIDER: z.enum(["openai", "dev", "none", ""]).default(""),
+  /**
+   * gemini | anthropic | openai — настоящий ИИ; dev — тестовый адаптер (только вне production);
+   * none — выключен; пусто — авто: первый поставщик, для которого задан ключ (Gemini → Anthropic → OpenAI).
+   */
+  AI_PROVIDER: z.enum(["gemini", "anthropic", "openai", "dev", "none", ""]).default(""),
+  /** Расшифровка голоса: gemini | groq | openai | none; пусто — авто (тот же поставщик, для Claude — Groq или OpenAI). */
+  AI_TRANSCRIBE_PROVIDER: z.enum(["gemini", "groq", "openai", "none", ""]).default(""),
+  GEMINI_API_KEY: z.string().optional().default(""),
+  GEMINI_BASE_URL: z.string().url().default("https://generativelanguage.googleapis.com/v1beta"),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
+  /** Модель для расшифровки голоса; пусто — та же, что GEMINI_MODEL. */
+  GEMINI_TRANSCRIBE_MODEL: z.string().optional().default(""),
+  /**
+   * true — у проекта Google включена оплата (платный тариф). На бесплатном тарифе Google может
+   * использовать присланные данные для улучшения своих продуктов — это показывается в согласии.
+   */
+  GEMINI_PAID_TIER: bool,
+  ANTHROPIC_API_KEY: z.string().optional().default(""),
+  ANTHROPIC_MODEL: z.string().min(1).default("claude-haiku-5-5"),
+  GROQ_API_KEY: z.string().optional().default(""),
+  GROQ_BASE_URL: z.string().url().default("https://api.groq.com/openai/v1"),
+  GROQ_TRANSCRIBE_MODEL: z.string().min(1).default("whisper-large-v3-turbo"),
   OPENAI_API_KEY: z.string().optional().default(""),
   OPENAI_BASE_URL: z.string().url().default("https://api.openai.com/v1"),
   /** Модель для чата и разбора текста. */
@@ -50,8 +70,10 @@ const envSchema = z.object({
 
 export type AppConfig = z.infer<typeof envSchema> & {
   devAuthAllowed: boolean;
-  /** Какой ИИ реально используется: openai, тестовый dev или ИИ выключен. */
-  aiProvider: "openai" | "dev" | null;
+  /** Какой ИИ реально используется: настоящий поставщик, тестовый dev или null — ИИ выключен. */
+  aiProvider: "gemini" | "anthropic" | "openai" | "dev" | null;
+  /** Кто расшифровывает голос; null — голосовой ввод выключен. */
+  aiTranscriber: "gemini" | "groq" | "openai" | "dev" | null;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -66,24 +88,51 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (cfg.JWT_SECRET.includes("dev-only")) throw new Error("JWT_SECRET must be changed in production");
   }
   // Демо-вход категорически запрещён в production, даже если флаг включён по ошибке.
-  return { ...cfg, devAuthAllowed: cfg.DEV_AUTH_ENABLED && cfg.NODE_ENV !== "production", aiProvider: resolveAiProvider(cfg) };
+  const aiProvider = resolveAiProvider(cfg);
+  return {
+    ...cfg,
+    devAuthAllowed: cfg.DEV_AUTH_ENABLED && cfg.NODE_ENV !== "production",
+    aiProvider,
+    aiTranscriber: resolveAiTranscriber(cfg, aiProvider),
+  };
 }
 
+type Env = z.infer<typeof envSchema>;
+const keyOf = (cfg: Env, p: "gemini" | "anthropic" | "openai" | "groq"): string =>
+  ({ gemini: cfg.GEMINI_API_KEY, anthropic: cfg.ANTHROPIC_API_KEY, openai: cfg.OPENAI_API_KEY, groq: cfg.GROQ_API_KEY })[p];
+const KEY_NAMES = { gemini: "GEMINI_API_KEY", anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", groq: "GROQ_API_KEY" } as const;
+
 /**
- * Выбор ИИ: при наличии ключа — OpenAI; без ключа вне production — тестовый адаптер (ответы помечены DEV);
- * в production без ключа ИИ выключен, и интерфейс честно показывает «не подключён».
+ * Выбор ИИ: явно заданный AI_PROVIDER или первый поставщик с ключом (Gemini → Anthropic → OpenAI).
+ * Без ключей вне production — тестовый адаптер (ответы помечены DEV); в production без ключа ИИ выключен,
+ * и интерфейс честно показывает «не подключён».
  */
-function resolveAiProvider(cfg: z.infer<typeof envSchema>): AppConfig["aiProvider"] {
+function resolveAiProvider(cfg: Env): AppConfig["aiProvider"] {
   const prod = cfg.NODE_ENV === "production";
-  if (cfg.AI_PROVIDER === "none") return null;
-  if (cfg.AI_PROVIDER === "openai") {
-    if (!cfg.OPENAI_API_KEY) throw new Error("AI_PROVIDER=openai requires OPENAI_API_KEY");
-    return "openai";
-  }
-  if (cfg.AI_PROVIDER === "dev") {
+  const p = cfg.AI_PROVIDER;
+  if (p === "none") return null;
+  if (p === "dev") {
     if (prod) throw new Error("AI_PROVIDER=dev is not allowed in production");
     return "dev";
   }
-  if (cfg.OPENAI_API_KEY) return "openai";
+  if (p) {
+    if (!keyOf(cfg, p)) throw new Error(`AI_PROVIDER=${p} requires ${KEY_NAMES[p]}`);
+    return p;
+  }
+  for (const c of ["gemini", "anthropic", "openai"] as const) if (keyOf(cfg, c)) return c;
   return prod ? null : "dev";
+}
+
+/** Расшифровка голоса: явно заданная или тот же поставщик; у Claude её нет — тогда Groq, OpenAI или Gemini (что есть). */
+function resolveAiTranscriber(cfg: Env, provider: AppConfig["aiProvider"]): AppConfig["aiTranscriber"] {
+  if (!provider) return null;
+  const t = cfg.AI_TRANSCRIBE_PROVIDER;
+  if (t === "none") return null;
+  if (t) {
+    if (!keyOf(cfg, t)) throw new Error(`AI_TRANSCRIBE_PROVIDER=${t} requires ${KEY_NAMES[t]}`);
+    return t;
+  }
+  if (provider !== "anthropic") return provider;
+  for (const c of ["groq", "openai", "gemini"] as const) if (keyOf(cfg, c)) return c;
+  return null;
 }

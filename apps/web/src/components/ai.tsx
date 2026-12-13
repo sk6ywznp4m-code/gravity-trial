@@ -1,13 +1,12 @@
 import type { MeDto } from "@form/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sparkles } from "lucide-react";
+import { AlertTriangle, Sparkles } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { api, ApiError } from "../lib/api";
 import { keys, useAiStatus } from "../lib/queries";
 import { useSession } from "../lib/session";
-import { CONSENT_VERSION } from "../screens/onboarding/Consent";
 import { Badge, Button, Sheet, useToast } from "./ui";
 
 const KNOWN_AI_ERRORS = [
@@ -19,6 +18,7 @@ const KNOWN_AI_ERRORS = [
   "ai_rejected",
   "ai_bad_response",
   "ai_error",
+  "ai_voice_unavailable",
   "voice_empty",
   "ai_empty_audio",
   "recognition_resolved",
@@ -49,11 +49,16 @@ export function AiConsentSheet({ open, onClose, onGranted }: { open: boolean; on
   const { setMe } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
+  const status = useAiStatus().data;
   const [busy, setBusy] = useState(false);
+  const isDev = status?.provider === "dev";
+  const vendors = status?.processors.join(", ") ?? "";
   const grant = async () => {
+    if (!status?.consentVersion) return;
     setBusy(true);
     try {
-      setMe(await api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "ai_processing", granted: true, version: CONSENT_VERSION }] } }));
+      // Версия согласия = конкретный поставщик ИИ: при его смене согласие спрашивается заново.
+      setMe(await api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "ai_processing", granted: true, version: status.consentVersion }] } }));
       await qc.invalidateQueries({ queryKey: keys.aiStatus });
       onGranted();
     } catch {
@@ -66,8 +71,16 @@ export function AiConsentSheet({ open, onClose, onGranted }: { open: boolean; on
     <Sheet open={open} onClose={onClose} title={t("ai.consentTitle")} testId="ai-consent-sheet">
       <div className="flex gap-3 rounded-2xl bg-accent/10 p-4">
         <Sparkles className="size-5 shrink-0 text-accent" />
-        <p className="text-[14px] leading-snug text-ink-2">{t("ai.consentLead")}</p>
+        <p className="text-[14px] leading-snug text-ink-2" data-testid="ai-consent-lead">
+          {isDev ? t("ai.consentLeadDev") : t("ai.consentLead", { vendors })}
+        </p>
       </div>
+      {status?.dataUsedForTraining && (
+        <div className="mt-3 flex gap-3 rounded-2xl bg-warn/10 p-4" data-testid="ai-consent-training">
+          <AlertTriangle className="size-5 shrink-0 text-warn" />
+          <p className="text-[13px] leading-snug text-ink-2">{t("ai.consentTraining")}</p>
+        </div>
+      )}
       <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[14px] text-ink-2">
         {t("ai.consentItems")
           .split("|")
@@ -82,7 +95,7 @@ export function AiConsentSheet({ open, onClose, onGranted }: { open: boolean; on
         <Button variant="secondary" onClick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button onClick={() => void grant()} loading={busy} data-testid="ai-consent-agree">
+        <Button onClick={() => void grant()} loading={busy} disabled={!status?.consentVersion} data-testid="ai-consent-agree">
           {t("ai.consentAgree")}
         </Button>
       </div>

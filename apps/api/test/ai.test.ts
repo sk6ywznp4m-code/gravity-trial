@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { localDateInTz, type RecognitionDto } from "@form/shared";
 import { devProvider } from "../src/lib/ai/dev.js";
-import type { AiProvider } from "../src/lib/ai/index.js";
+import { asTranscriber, composeAiService, type AiProvider } from "../src/lib/ai/index.js";
 import { ALL_CONSENTS, INTERNAL_TOKEN, ONBOARDING, auth, loginTelegram, onboard, setup, teardown, type TestCtx } from "./helpers.js";
 
 /** Тестовый поставщик: как DEV, но запоминает системный промпт тренера. */
@@ -20,11 +20,12 @@ let noConsent: string;
 const today = () => localDateInTz(new Date(), "Europe/Moscow");
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==";
 
-const aiConsent = (t: string, granted = true) =>
-  ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [{ type: "ai_processing", granted, version: "2026-12" }] } });
+/** Версия согласия тестового ИИ — «dev» (для настоящих поставщиков — их названия). */
+const aiConsent = (t: string, granted = true, version = "dev") =>
+  ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [{ type: "ai_processing", granted, version }] } });
 
 beforeAll(async () => {
-  ctx = await setup({ AI_DAILY_LIMIT_COACH: "3" }, { ai: spyProvider });
+  ctx = await setup({ AI_DAILY_LIMIT_COACH: "3" }, { ai: composeAiService(spyProvider, asTranscriber(devProvider)) });
   token = await loginTelegram(ctx.app, 2001);
   noConsent = await loginTelegram(ctx.app, 2002);
   await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(token), payload: { consents: [{ type: "health_data", granted: true, version: "2026-12" }] } });
@@ -43,8 +44,22 @@ describe("ИИ: статус и согласие", () => {
     const r = await ctx.app.inject({ method: "GET", url: "/v1/ai/status", headers: auth(token) });
     expect(r.statusCode).toBe(200);
     const s = r.json();
-    expect(s).toMatchObject({ enabled: true, provider: "dev", consentGiven: true });
+    expect(s).toMatchObject({ enabled: true, provider: "dev", consentGiven: true, voiceEnabled: true, consentVersion: "dev", processors: [], dataUsedForTraining: false });
     expect(s.limits.coach).toEqual({ used: 0, limit: 3 });
+  });
+
+  it("согласие, данное для другого поставщика, не действует — нужно согласиться заново", async () => {
+    const t = await loginTelegram(ctx.app, 2004);
+    await onboard(ctx.app, t);
+    await aiConsent(t, true, "openai");
+    const s = await ctx.app.inject({ method: "GET", url: "/v1/ai/status", headers: auth(t) });
+    expect(s.json().consentGiven).toBe(false);
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(t), payload: { text: "яблоко" } });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error.code).toBe("ai_consent_required");
+    await aiConsent(t, true, "dev");
+    const ok = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(t), payload: { text: "яблоко" } });
+    expect(ok.statusCode).toBe(200);
   });
 
   it("без согласия на обработку ИИ — 403", async () => {
@@ -219,12 +234,29 @@ describe("ИИ не подключён", () => {
   it("в production без ключа — 503 ai_not_configured, статус enabled=false", async () => {
     const off = await setup({ AI_PROVIDER: "none" });
     const t = await loginTelegram(off.app, 2003);
-    await off.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [...ALL_CONSENTS, { type: "ai_processing", granted: true, version: "2026-12" }] } });
+    await off.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [...ALL_CONSENTS, { type: "ai_processing", granted: true, version: "dev" }] } });
     const s = await off.app.inject({ method: "GET", url: "/v1/ai/status", headers: auth(t) });
     expect(s.json().enabled).toBe(false);
     const r = await off.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(t), payload: { text: "привет" } });
     expect(r.statusCode).toBe(503);
     expect(r.json().error.code).toBe("ai_not_configured");
     await teardown(off);
+  });
+
+  it("без поставщика расшифровки голос выключен: статус voiceEnabled=false и 503", async () => {
+    const noVoice = await setup({}, { ai: composeAiService(devProvider, null) });
+    const t = await loginTelegram(noVoice.app, 2005);
+    await noVoice.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [...ALL_CONSENTS, { type: "ai_processing", granted: true, version: "dev" }] } });
+    const s = await noVoice.app.inject({ method: "GET", url: "/v1/ai/status", headers: auth(t) });
+    expect(s.json()).toMatchObject({ enabled: true, voiceEnabled: false });
+    const r = await noVoice.app.inject({
+      method: "POST",
+      url: "/v1/recognitions/voice",
+      headers: auth(t),
+      payload: { audio: Buffer.alloc(400, 1).toString("base64"), mimeType: "audio/webm" },
+    });
+    expect(r.statusCode).toBe(503);
+    expect(r.json().error.code).toBe("ai_voice_unavailable");
+    await teardown(noVoice);
   });
 });
