@@ -8,7 +8,7 @@ import type { FormApi } from "../src/api-client.js";
 const botInfo = {
   id: 1,
   is_bot: true as const,
-  first_name: "FORM AI",
+  first_name: "Fit AI",
   username: "form_ai_test_bot",
   can_join_groups: false,
   can_read_all_group_messages: false,
@@ -82,7 +82,7 @@ describe("бот", () => {
     await bot.handleUpdate(msg(1, "/start"));
     expect(api.registerUser).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
     const send = calls.find((c) => c.method === "sendMessage")!;
-    expect(String(send.payload.text)).toContain("FORM AI");
+    expect(String(send.payload.text)).toContain("Fit AI");
     expect(JSON.stringify(send.payload.reply_markup)).toContain("web_app");
   });
 

@@ -1,4 +1,4 @@
-# Локальный запуск FORM AI в Docker.
+# Локальный запуск Fit AI в Docker.
 #   Только базы для разработки:   docker compose up -d postgres redis   (затем pnpm dev)
 #   Всё приложение целиком:       docker compose --profile app up --build
 #   + Telegram-бот:               docker compose --profile app --profile bot up --build

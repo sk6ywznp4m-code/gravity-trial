@@ -119,10 +119,10 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(swagger, {
     openapi: {
       info: {
-        title: "FORM AI API",
+        title: "Fit AI API",
         version: "1.0.0",
         description:
-          "REST API FORM AI. Один backend для Telegram Mini App, Telegram-бота и будущих iOS/Android-приложений. " +
+          "REST API Fit AI. Один backend для Telegram Mini App, Telegram-бота и будущих iOS/Android-приложений. " +
           "Авторизация: Bearer JWT, полученный через /v1/auth/*.",
       },
       components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },

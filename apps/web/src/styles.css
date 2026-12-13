@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Дизайн-токены FORM AI. Цвета — через CSS-переменные, чтобы переключать тёмную/светлую тему
+ * Дизайн-токены Fit AI. Цвета — через CSS-переменные, чтобы переключать тёмную/светлую тему
  * атрибутом data-theme на <html>. Tailwind-классы (bg-bg, bg-card, text-ink, text-accent …)
  * ссылаются на эти переменные.
  */
@@ -28,16 +28,18 @@
 
 :root,
 [data-theme="dark"] {
-  --c-bg: #101114;
-  --c-card: #1c1e23;
-  --c-card-2: #25282e;
-  --c-line: #2d3038;
+  /* Палитра бренда Fit AI: тёмно-синий фон и неоново-голубой акцент (как на логотипе) */
+  --c-bg: #070b10;
+  --c-card: #111a22;
+  --c-card-2: #1a2530;
+  --c-line: #22303c;
   --c-ink: #ffffff;
-  --c-ink-2: #a3a7b0;
-  --c-ink-3: #6b6f78;
-  --c-accent: #b8f34a;
-  --c-accent-ink: #0f1405;
-  --c-protein: #7cc4ff;
+  --c-ink-2: #a3b1be;
+  --c-ink-3: #687684;
+  --c-accent: #22d8f0;
+  --c-accent-ink: #00161c;
+  /* Белки — зелёные, чтобы не путать с голубым акцентом */
+  --c-protein: #5ee3a1;
   --c-fat: #ffb86b;
   --c-carbs: #c49bff;
   --c-warn: #ffcf5c;
@@ -46,17 +48,17 @@
 }
 
 [data-theme="light"] {
-  --c-bg: #f3f4f6;
+  --c-bg: #f1f5f8;
   --c-card: #ffffff;
-  --c-card-2: #eef0f3;
-  --c-line: #e3e5ea;
-  --c-ink: #101114;
-  --c-ink-2: #5b606a;
-  --c-ink-3: #9096a0;
-  /* В светлой теме салатовый темнее — для контраста текста на белом */
-  --c-accent: #7fbf13;
-  --c-accent-ink: #0f1405;
-  --c-protein: #2f8fe0;
+  --c-card-2: #e9eff4;
+  --c-line: #dde5ec;
+  --c-ink: #070b10;
+  --c-ink-2: #536170;
+  --c-ink-3: #8a97a4;
+  /* В светлой теме голубой темнее — для контраста на белом; текст на акценте белый */
+  --c-accent: #08809e;
+  --c-accent-ink: #ffffff;
+  --c-protein: #1f9d5a;
   --c-fat: #e58a1f;
   --c-carbs: #8d5ce0;
   --c-warn: #c58a00;
@@ -68,6 +70,24 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/*
+ * Фон приложения — размытый и затемнённый постер Fit AI (public/brand/background.webp).
+ * Карточки непрозрачные, поэтому фон не мешает читать. В светлой теме — только лёгкое голубое свечение.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(7 11 16 / 0.25) 0%, rgb(7 11 16 / 0.55) 45%, rgb(7 11 16 / 0.8) 100%),
+    url("/brand/background.webp") center top / cover no-repeat;
+}
+[data-theme="light"] body::before {
+  background: radial-gradient(120% 60% at 50% 0%, rgb(34 216 240 / 0.16), transparent 70%);
 }
 
 body {

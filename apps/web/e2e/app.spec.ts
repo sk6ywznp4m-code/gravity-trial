@@ -2,7 +2,7 @@ import { expect, openAsTelegramUser, test } from "./fixtures";
 
 const USER = { id: 424242, first_name: "Иван", language_code: "ru" };
 
-test.describe.serial("FORM AI — этапы 1–2", () => {
+test.describe.serial("Fit AI — этапы 1–2", () => {
   test("вход через Telegram, согласия, анкета и расчёт нормы", async ({ page }) => {
     await openAsTelegramUser(page, USER);
 

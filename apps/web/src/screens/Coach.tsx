@@ -95,9 +95,7 @@ export function CoachScreen() {
           {messages.length === 0 && !pendingText && (
             <>
               <Card className="flex flex-col items-center py-6 text-center">
-                <div className="grid size-14 place-items-center rounded-3xl bg-accent/15">
-                  <Sparkles className="size-6 text-accent" />
-                </div>
+                <img src="/brand/logo-512.webp" alt="" className="size-24 rounded-full shadow-[0_0_32px_rgb(34_216_240/0.35)]" draggable={false} />
                 <p className="mt-3 max-w-sm text-[14px] text-ink-2">{t("coach.lead")}</p>
                 {!status.consentGiven && (
                   <Button className="mt-4" onClick={() => gate.run(() => undefined)} data-testid="coach-enable">

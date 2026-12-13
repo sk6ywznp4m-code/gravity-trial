@@ -1,5 +1,5 @@
 /**
- * Перечисления домена FORM AI. Значения совпадают с enum-ами Prisma,
+ * Перечисления домена Fit AI. Значения совпадают с enum-ами Prisma,
  * чтобы backend, бот и клиент говорили на одном языке.
  */
 
@@ -47,7 +47,7 @@ export type MealType = (typeof MEAL_TYPES)[number];
 
 /** Откуда взялась пищевая ценность записи. */
 export const NUTRITION_SOURCES = [
-  "reference", // встроенный справочник FORM AI
+  "reference", // встроенный справочник Fit AI
   "usda", // USDA FoodData Central
   "off", // Open Food Facts
   "label", // введено пользователем с упаковки

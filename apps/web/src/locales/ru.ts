@@ -32,7 +32,7 @@ const ru = {
   },
   nav: { home: "Главная", nutrition: "Питание", workouts: "Тренировки", progress: "Прогресс", coach: "ИИ-тренер" },
   auth: {
-    title: "FORM AI",
+    title: "Fit AI",
     subtitle: "Персональный фитнес-ассистент",
     openInTelegram: "Откройте приложение через Telegram-бота, чтобы войти.",
     devLogin: "DEV: войти демо-пользователем",
@@ -92,7 +92,7 @@ const ru = {
   },
   meals: { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин", snack: "Перекусы", drink: "Напитки" },
   sources: {
-    reference: "Справочник FORM",
+    reference: "Справочник Fit AI",
     usda: "USDA FoodData Central",
     off: "Open Food Facts",
     label: "С упаковки",
@@ -109,7 +109,7 @@ const ru = {
   weightState: { raw: "Сырой вес", cooked: "Готовый вес", as_sold: "Как есть" },
   consent: {
     title: "Прежде чем начать",
-    lead: "FORM AI — фитнес-помощник, а не медицинское устройство и не замена врачу.",
+    lead: "Fit AI — фитнес-помощник, а не медицинское устройство и не замена врачу.",
     age: "Мне исполнилось 18 лет",
     terms: "Принимаю условия использования",
     privacy: "Согласен с политикой конфиденциальности",
@@ -384,7 +384,7 @@ const ru = {
     deleteConfirm: "Все ваши данные будут удалены безвозвратно. Введите DELETE для подтверждения.",
     deleted: "Аккаунт удалён",
     about: "О приложении",
-    disclaimer: "FORM AI — фитнес-помощник, а не замена врачу или медицинское устройство.",
+    disclaimer: "Fit AI — фитнес-помощник, а не замена врачу или медицинское устройство.",
     demo: "DEV · демо-аккаунт",
     plan: "Тариф",
     free: "Бесплатный",

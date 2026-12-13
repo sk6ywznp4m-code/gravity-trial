@@ -38,7 +38,7 @@ export function applyPreferences(p: MeDto["preferences"]) {
   root.dataset.motion = p.animationsEnabled && !reduce ? "on" : "off";
   setLocale(p.locale);
   setHapticsEnabled(p.hapticsEnabled);
-  const bg = theme === "dark" ? "#101114" : "#f3f4f6";
+  const bg = theme === "dark" ? "#070b10" : "#f1f5f8";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
   applyTelegramColors(bg);
 }

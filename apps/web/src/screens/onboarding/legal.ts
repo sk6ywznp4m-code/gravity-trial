@@ -8,7 +8,7 @@ export const LEGAL_DOCS = {
   ru: {
     terms: `ЧЕРНОВИК — требует юридической проверки.
 
-1. FORM AI — сервис-помощник для фитнеса и питания. Он не является медицинским изделием, не ставит диагнозы и не заменяет консультацию врача.
+1. Fit AI — сервис-помощник для фитнеса и питания. Он не является медицинским изделием, не ставит диагнозы и не заменяет консультацию врача.
 2. Сервис предназначен для совершеннолетних пользователей (18+).
 3. Рекомендации по питанию и тренировкам носят общий информационный характер. При заболеваниях, травмах, беременности обратитесь к специалисту.
 4. Пользователь отвечает за достоверность введённых данных.
@@ -29,7 +29,7 @@ export const LEGAL_DOCS = {
   en: {
     terms: `DRAFT — requires legal review.
 
-1. FORM AI is a fitness and nutrition assistant. It is not a medical device, does not diagnose and does not replace a doctor.
+1. Fit AI is a fitness and nutrition assistant. It is not a medical device, does not diagnose and does not replace a doctor.
 2. The service is intended for adults (18+).
 3. Nutrition and training recommendations are general information. With medical conditions, injuries or pregnancy consult a specialist.
 4. Users are responsible for the accuracy of the data they enter.

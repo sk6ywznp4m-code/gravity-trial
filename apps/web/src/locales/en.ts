@@ -34,7 +34,7 @@ const en: Messages = {
   },
   nav: { home: "Home", nutrition: "Nutrition", workouts: "Workouts", progress: "Progress", coach: "AI Coach" },
   auth: {
-    title: "FORM AI",
+    title: "Fit AI",
     subtitle: "Personal fitness assistant",
     openInTelegram: "Open the app from the Telegram bot to sign in.",
     devLogin: "DEV: sign in as demo user",
@@ -89,7 +89,7 @@ const en: Messages = {
   },
   meals: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks", drink: "Drinks" },
   sources: {
-    reference: "FORM reference",
+    reference: "Fit AI reference",
     usda: "USDA FoodData Central",
     off: "Open Food Facts",
     label: "From label",
@@ -106,7 +106,7 @@ const en: Messages = {
   weightState: { raw: "Raw weight", cooked: "Cooked weight", as_sold: "As is" },
   consent: {
     title: "Before we start",
-    lead: "FORM AI is a fitness assistant, not a medical device or a substitute for a doctor.",
+    lead: "Fit AI is a fitness assistant, not a medical device or a substitute for a doctor.",
     age: "I am 18 or older",
     terms: "I accept the terms of use",
     privacy: "I agree to the privacy policy",
@@ -381,7 +381,7 @@ const en: Messages = {
     deleteConfirm: "All your data will be permanently deleted. Type DELETE to confirm.",
     deleted: "Account deleted",
     about: "About",
-    disclaimer: "FORM AI is a fitness assistant, not a substitute for a doctor or a medical device.",
+    disclaimer: "Fit AI is a fitness assistant, not a substitute for a doctor or a medical device.",
     demo: "DEV · demo account",
     plan: "Plan",
     free: "Free",

@@ -155,7 +155,7 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
 
       <SectionTitle>{t("settings.about")}</SectionTitle>
       <p className="px-1 text-[13px] text-ink-3">{t("settings.disclaimer")}</p>
-      <p className="mt-1 px-1 text-[12px] text-ink-3">FORM AI · v0.1.0</p>
+      <p className="mt-1 px-1 text-[12px] text-ink-3">Fit AI · v0.1.0</p>
 
       <Sheet open={deleting} onClose={() => setDeleting(false)} title={t("settings.deleteAccount")}>
         <p className="text-[14px] text-ink-2">{t("settings.deleteConfirm")}</p>

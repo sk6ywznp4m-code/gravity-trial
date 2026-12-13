@@ -10,9 +10,9 @@ type Params = { name?: string; s?: BotSummary; r?: RecognitionDto };
 const kcal = (v: number) => Math.round(v);
 
 const ru: Record<string, (p: Params) => string> = {
-  openApp: () => "Открыть FORM AI",
+  openApp: () => "Открыть Fit AI",
   welcome: (p) =>
-    `Привет, ${esc(p.name ?? "")}! 👋\n\n<b>FORM AI</b> — твой персональный фитнес-ассистент: питание, тренировки и прогресс в одном месте.\n\nОткрой приложение, чтобы пройти короткую анкету и получить свою норму калорий и БЖУ.\n\n<i>FORM AI — фитнес-помощник, а не замена врачу.</i>`,
+    `Привет, ${esc(p.name ?? "")}! 👋\n\n<b>Fit AI</b> — твой персональный фитнес-ассистент: питание, тренировки и прогресс в одном месте.\n\nОткрой приложение, чтобы пройти короткую анкету и получить свою норму калорий и БЖУ.\n\n<i>Fit AI — фитнес-помощник, а не замена врачу.</i>`,
   noWebApp: () => "Mini App ещё не опубликовано (WEB_APP_URL не задан или не https). Обратитесь к администратору.",
   app: () => "Открыть приложение:",
   food: () => "Пришлите фото еды или голосовое сообщение («200 г гречки и куриная грудка») — я распознаю и подготовлю запись. Дневник питания — в приложении:",
@@ -70,9 +70,9 @@ const ru: Record<string, (p: Params) => string> = {
 
 const en: Record<string, (p: Params) => string> = {
   ...ru,
-  openApp: () => "Open FORM AI",
+  openApp: () => "Open Fit AI",
   welcome: (p) =>
-    `Hi, ${esc(p.name ?? "")}! 👋\n\n<b>FORM AI</b> is your personal fitness assistant: nutrition, training and progress in one place.\n\nOpen the app to complete a short questionnaire and get your calorie and macro targets.\n\n<i>FORM AI is a fitness assistant, not a substitute for a doctor.</i>`,
+    `Hi, ${esc(p.name ?? "")}! 👋\n\n<b>Fit AI</b> is your personal fitness assistant: nutrition, training and progress in one place.\n\nOpen the app to complete a short questionnaire and get your calorie and macro targets.\n\n<i>Fit AI is a fitness assistant, not a substitute for a doctor.</i>`,
   noWebApp: () => "The Mini App is not published yet (WEB_APP_URL is empty or not https).",
   app: () => "Open the app:",
   food: () => "Send a food photo or a voice message (“200 g buckwheat and chicken breast”) — I'll recognize it and prepare an entry. The food diary is in the app:",

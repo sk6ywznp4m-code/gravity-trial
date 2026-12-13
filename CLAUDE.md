@@ -1,4 +1,4 @@
-# CLAUDE.md — правила работы над FORM AI
+# CLAUDE.md — правила работы над Fit AI
 
 Контекст: [SPEC.md](SPEC.md) (продукт), [ARCHITECTURE.md](ARCHITECTURE.md) (устройство), [PROGRESS.md](PROGRESS.md) (состояние),
 [ROADMAP.md](ROADMAP.md) (этапы), [SECURITY.md](SECURITY.md).

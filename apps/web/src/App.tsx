@@ -2,7 +2,8 @@ import { localDateInTz } from "@form/shared";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BottomNav } from "./components/Shell";
-import { Button, CenterSpinner } from "./components/ui";
+import { Splash } from "./components/Splash";
+import { Button, CenterSpinner, Spinner } from "./components/ui";
 import { isTabRoute, useHashRoute } from "./lib/router";
 import { devAuthAvailable, useSession } from "./lib/session";
 import { HomeScreen } from "./screens/Home";
@@ -30,21 +31,21 @@ function LoginScreen() {
   const { t } = useTranslation();
   const { devLogin, status, error } = useSession();
   return (
-    <div className="pt-safe pb-safe mx-auto flex min-h-full max-w-[560px] flex-col items-center justify-center px-6 text-center">
-      <div className="grid size-20 place-items-center rounded-[28px] bg-accent text-[34px] font-black text-accent-ink">F</div>
-      <h1 className="mt-6 text-[34px] font-bold tracking-tight">{t("auth.title")}</h1>
-      <p className="mt-1 text-[15px] text-ink-2">{t("auth.subtitle")}</p>
-      <p className="mt-8 max-w-xs text-[14px] text-ink-3">{t("auth.openInTelegram")}</p>
-      {status === "error" && <p className="mt-4 text-[13px] text-danger">{t("auth.failed")}: {error}</p>}
+    <Splash testId="login-screen">
+      {/* Название и слоган уже есть на постере; заголовок оставлен для экранных дикторов */}
+      <h1 className="sr-only">{t("auth.title")}</h1>
+      <p className="text-[15px] font-semibold">{t("auth.subtitle")}</p>
+      <p className="mt-2 max-w-xs text-[14px] text-white/70">{t("auth.openInTelegram")}</p>
+      {status === "error" && <p className="mt-3 text-[13px] text-danger">{t("auth.failed")}: {error}</p>}
       {devAuthAvailable && (
-        <div className="mt-8 w-full max-w-xs">
+        <div className="mt-6 w-full max-w-xs">
           <Button block variant="secondary" onClick={() => void devLogin()} data-testid="dev-login">
             {t("auth.devLogin")}
           </Button>
-          <p className="mt-2 text-[11px] text-ink-3">{t("auth.devNote")}</p>
+          <p className="mt-2 text-[11px] text-white/50">{t("auth.devNote")}</p>
         </div>
       )}
-    </div>
+    </Splash>
   );
 }
 
@@ -53,7 +54,12 @@ export function App() {
   const [route, navigate] = useHashRoute();
   const today = useToday(me?.timeZone ?? "Europe/Moscow");
 
-  if (status === "loading") return <CenterSpinner />;
+  if (status === "loading")
+    return (
+      <Splash testId="splash">
+        <Spinner className="size-7 text-accent" />
+      </Splash>
+    );
   if (status !== "ready" || !me) return <LoginScreen />;
   if (!me.onboardingCompleted) return <Onboarding mode="create" onFinished={() => navigate("home")} />;
 

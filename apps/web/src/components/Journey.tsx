@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Flag } from "lucide-react";
 
 /**
- * «Путь к цели»: оригинальный 2D-персонаж FORM идёт по маршруту.
+ * «Путь к цели»: оригинальный 2D-персонаж Fit AI идёт по маршруту.
  * Положение отражает ИГРОВОЙ прогресс (XP за регулярность), а не физиологию.
  * Состояния: run — бежит к новой позиции; idle — стоит/дышит. При отключённых анимациях — статично.
  * Архитектура позволяет заменить SVG-персонажа на Lottie/3D-модель (см. ROADMAP, этап 4).
@@ -97,7 +97,7 @@ export function Journey({ level, progress, animated }: { level: number; progress
   );
 }
 
-/** Оригинальный персонаж FORM: голова-капля, корпус с салатовой полосой. */
+/** Оригинальный персонаж Fit AI: голова-капля, корпус с акцентной полосой. */
 function Runner({ state, flip }: { state: "run" | "idle"; flip: boolean }) {
   const legSwing = state === "run" ? { rotate: [28, -28, 28] } : { rotate: 0 };
   const armSwing = state === "run" ? { rotate: [-30, 30, -30] } : { rotate: [0, 4, 0] };
