@@ -37,6 +37,8 @@ const schema = z.object({
   BOT_WEBHOOK_URL: z.string().optional(),
   BOT_WEBHOOK_SECRET: z.string().optional(),
   PORT: z.coerce.number().int().default(8081),
+  /** Напоминания (утро, тренировка, вечер, взвешивание). "false" — выключить рассылку у всех. */
+  REMINDERS_ENABLED: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() !== "false" : v), z.boolean().default(true)),
 });
 
 export type BotConfig = z.infer<typeof schema>;

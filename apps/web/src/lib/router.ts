@@ -12,9 +12,10 @@ export type Route =
   | "coach"
   | "settings"
   | "settings/profile"
-  | "settings/targets";
+  | "settings/targets"
+  | "settings/reminders";
 
-const ROUTES: Route[] = ["home", "nutrition", "workouts", "workouts/active", "progress", "coach", "settings", "settings/profile", "settings/targets"];
+const ROUTES: Route[] = ["home", "nutrition", "workouts", "workouts/active", "progress", "coach", "settings", "settings/profile", "settings/targets", "settings/reminders"];
 
 function parse(): Route {
   const h = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";

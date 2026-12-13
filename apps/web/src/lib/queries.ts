@@ -27,6 +27,8 @@ import type {
   WorkoutSessionDto,
   WorkoutSetDto,
   WorkoutSetUpdateInput,
+  ReminderSettings,
+  ReminderSettingsDto,
 } from "@form/shared";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, newIdempotencyKey } from "./api";
@@ -57,6 +59,7 @@ export const keys = {
   workoutCurrent: ["workout-current"] as const,
   workoutHistory: ["workout-history"] as const,
   alternatives: (exerciseId: string) => ["workout-alternatives", exerciseId] as const,
+  reminders: ["reminders"] as const,
 };
 
 /** Любое изменение дневника пересчитывает всё связанное: день, главную, статистику, недавние. */
@@ -374,5 +377,18 @@ export function useDiscardWorkout() {
       qc.setQueryData(keys.workoutCurrent, { session: null });
       inv();
     },
+  });
+}
+
+// ───── Напоминания ─────
+
+export const useReminderSettings = () =>
+  useQuery({ queryKey: keys.reminders, queryFn: () => api<ReminderSettingsDto>("/reminders/settings") });
+
+export function useSaveReminderSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ReminderSettings) => api<ReminderSettingsDto>("/reminders/settings", { method: "PUT", body: input }),
+    onSuccess: (d) => qc.setQueryData(keys.reminders, d),
   });
 }

@@ -26,10 +26,23 @@ export type RecognizeMedia =
 /** Результат распознавания: черновик или код ошибки API (ai_consent_required, ai_limit_reached…). */
 export type RecognizeResult = { ok: true; recognition: RecognitionDto } | { ok: false; code: string };
 
+/** Напоминание к отправке: текст и кнопка собраны API (packages/shared). */
+export interface DueReminder {
+  deliveryId: string;
+  telegramId: number;
+  type: string;
+  text: string;
+  buttonText: string;
+  route: string;
+}
+
 export interface FormApi {
   registerUser(user: TgUserPayload): Promise<{ id: string }>;
   summary(telegramId: number): Promise<BotSummary | null>;
   recognize(telegramId: number, media: RecognizeMedia): Promise<RecognizeResult>;
+  /** Напоминания, которые пора отправить (каждое выдаётся один раз). */
+  dueReminders(): Promise<DueReminder[]>;
+  reportReminder(deliveryId: string, result: "sent" | "failed" | "blocked", error?: string): Promise<void>;
 }
 
 export function createApiClient(baseUrl: string, token: string): FormApi {
@@ -63,6 +76,15 @@ export function createApiClient(baseUrl: string, token: string): FormApi {
       );
       if (r.status === 200 && r.body?.recognition) return { ok: true, recognition: r.body.recognition };
       return { ok: false, code: r.body?.error?.code ?? `http_${r.status}` };
+    },
+    async dueReminders() {
+      const r = await call<{ items: DueReminder[] }>("/v1/internal/bot/reminders/due", { method: "POST", body: "{}" }, 30_000);
+      if (r.status !== 200 || !r.body) throw new Error(`dueReminders failed: ${r.status}`);
+      return r.body.items;
+    },
+    async reportReminder(deliveryId, result, error) {
+      const r = await call(`/v1/internal/bot/reminders/${deliveryId}/result`, { method: "POST", body: JSON.stringify({ result, error: error?.slice(0, 300) }) });
+      if (r.status !== 204) throw new Error(`reportReminder failed: ${r.status}`);
     },
   };
 }

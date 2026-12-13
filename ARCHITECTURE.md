@@ -103,7 +103,7 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 | 2. ИИ (сделано) | `food_recognitions` (черновик: позиции, совпадение со справочником, снимок ценности на 100 г, статус pending/confirmed/discarded), `ai_messages` (история тренера), `ai_usage` (модель, токены, секунды аудио, `local_date` — лимиты и стоимость) |
 | 2+. Позже | `food_sources` (USDA/OFF кэш с датой обновления), `recipes`, `recipe_items`, `water_logs` |
 | 3а. Тренировки (сделано) | `training_programs` (активная одна — частичный уникальный индекс; программа JSON, `input_key` — отпечаток анкеты без данных здоровья, `customized`), `workout_sessions` (одна незавершённая; `local_date`, длительность, RPE, заметка, оценка ккал, объём, снимок плана), `workout_sets` (вес, повторы/секунды, RPE, выполнен). Каталог упражнений — в коде (`packages/shared/src/exercises.ts`), не в БД |
-| 3б. Напоминания | `reminders` (тип, локальное время, тихие часы), `notification_deliveries` (канал: telegram/apns/fcm, статус); позже `exercise_media` |
+| 3б. Напоминания (сделано) | `reminder_settings` (одна строка на пользователя: общий выключатель, тихие часы, вкл/время по типам — минуты от полуночи, день взвешивания), `notification_deliveries` (тип, `local_date`, канал telegram/apns/fcm, статус claimed/sent/skipped/failed; уникально по пользователю+типу+дню+каналу), `users.bot_blocked_at`; позже `exercise_media` |
 | 4. Геймификация | `achievements`, `user_achievements`, `challenges`, `challenge_participants`, `journey_events` |
 | 5. Монетизация и админка | `subscriptions`, `payments` (провайдер, внешний ID, статус, идемпотентность webhook), `plans`, `promo_codes`, `admin_users`, `content_moderation`, `feature_flags` |
 
@@ -124,9 +124,25 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   с атомарной фиксацией, отмена), история. Данные здоровья читаются только при согласии `health_data`; при отзыве программы удаляются.
 - Mini App: `screens/workouts/Workouts.tsx` (программа, замены, история), `ActiveWorkout.tsx` (подходы, таймер отдыха, итоги).
 
+## Напоминания (этап 3б)
+
+- `packages/shared/src/reminders.ts` — схема настроек, значения по умолчанию (мотивация 08:00, тренировка по анкете «утро/день/вечер»,
+  итог питания 20:00 — выключен при РПП в анамнезе, взвешивание пн 07:30, тихие часы 22:30–07:00), расчёт «пора ли» по локальным
+  часам пользователя (`localClock`, `dueReminderTypes`: окно 30 минут, не переходит через полночь, тихие часы), фразы мотивации и
+  поддержки (`phraseOfDay` — без повторов за полный цикл, у каждого пользователя свой порядок) и тексты сообщений. Логика общая для
+  бота и будущих push-уведомлений iOS/Android.
+- Поток: бот раз в минуту (`apps/bot/src/reminders.ts`) → `POST /v1/internal/bot/reminders/due` → API (`services/reminders.ts`)
+  выбирает пользователей с запущенным ботом и законченной анкетой, «занимает» отправку вставкой в `notification_deliveries`
+  (уникальный ключ → повторов нет даже при нескольких копиях бота), собирает текст из данных дня (план тренировки, дневник, серия) →
+  бот отправляет сообщение с кнопкой Mini App → `POST /v1/internal/bot/reminders/:id/result` (sent/failed/blocked).
+  Заблокированный бот (403) → `users.bot_blocked_at`, рассылка этому пользователю останавливается до нового /start.
+  Нечего сказать (сегодня нет тренировки) → статус `skipped`.
+- Почему бот, а не воркер: у бота уже есть токен Telegram и внутренний токен API — не нужно менять переменные окружения сервисов.
+- Пользователь: `GET/PUT /v1/reminders/settings`, экран Mini App «Настройки → Напоминания», команда бота `/reminders`.
+
 ## Подсистемы, подготовленные к расширению
 
-- **Уведомления:** воркер + BullMQ; планировщик с `jobId = userId:type:localDate` для защиты от дублей. Каналы: Telegram (этап 3), APNs/FCM (мобильные приложения).
+- **Уведомления:** Telegram — см. «Напоминания»; для APNs/FCM (мобильные приложения) — тот же расчёт из `packages/shared` и та же таблица `notification_deliveries` с другим `channel`.
 - **Хранилище файлов:** фото еды не хранятся; для фото прогресса тела (этап 4) — адаптер S3-совместимого хранилища.
 - **Внешние базы продуктов:** `food_products.source` / `external_key` / `is_verified` — готовы к USDA и Open Food Facts.
 - **ИИ (этап 2):** интерфейс `AiProvider` (`apps/api/src/lib/ai`) — `parseFood`, `chat`, `transcribe?`; адаптеры Google Gemini
@@ -144,5 +160,5 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 | Модульные | `packages/shared/test` | Формулы, порции, даты/DST, тренды, серии, XP |
 | Интеграционные | `apps/api/test` | Реальный Fastify + тестовая PostgreSQL: вход, анкета, дневник, изоляция, согласия, экспорт/удаление, раздача Mini App |
 | ИИ | `apps/api/test/ai*.test.ts` | Распознавание (тестовый ИИ), подтверждение и повтор (409), согласия, лимиты, тренер и контекст здоровья, адаптеры Gemini/Claude/OpenAI/Groq с подменой сети, выбор поставщика, версия согласия |
-| Бот | `apps/bot/test` | Команды, фото еды/тела, голос, ошибки ИИ, дедупликация (без сети) |
-| E2E | `apps/web/e2e` | Playwright, iPhone 13: онбординг, дневник, свой продукт, замеры, ручные цели, тема, подделка initData, DEV-режим |
+| Бот | `apps/bot/test` | Команды, фото еды/тела, голос, ошибки ИИ, дедупликация, рассылка напоминаний и блокировка бота (без сети) |
+| E2E | `apps/web/e2e` | Playwright, iPhone 13: онбординг, дневник, свой продукт, замеры, ручные цели, тема, тренировки, напоминания, подделка initData, DEV-режим |

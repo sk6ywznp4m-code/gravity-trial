@@ -7,6 +7,7 @@ import { recordUsage, requireAi } from "../services/ai-usage.js";
 import { createRecognition, transcribeAndRecognize } from "../services/recognition.js";
 import { AI_MEDIA_BODY_LIMIT } from "./ai.js";
 import { getHome } from "../services/home.js";
+import { collectDueReminders, reportDelivery } from "../services/reminders.js";
 import { findUserByTelegramId, upsertTelegramUser } from "../services/users.js";
 
 function tokenMatches(given: string | undefined, expected: string): boolean {
@@ -39,7 +40,10 @@ export const internalRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/internal/bot/users", { schema: { hide: true, body: z.object({ user: tgUser }) } }, async (req) => {
     const user = await upsertTelegramUser(app.db, req.body.user);
-    if (!user.botStartedAt) await app.db.user.update({ where: { id: user.id }, data: { botStartedAt: new Date() } });
+    // /start снова разрешает напоминания, если раньше пользователь блокировал бота.
+    if (!user.botStartedAt || user.botBlockedAt) {
+      await app.db.user.update({ where: { id: user.id }, data: { botStartedAt: user.botStartedAt ?? new Date(), botBlockedAt: null } });
+    }
     return { id: user.id };
   });
 
@@ -101,6 +105,28 @@ export const internalRoutes: FastifyPluginAsyncZod = async (app) => {
         locale,
       });
       return { recognition };
+    },
+  );
+
+  /**
+   * Напоминания: бот спрашивает раз в минуту. Каждое напоминание выдаётся один раз в локальный день пользователя.
+   */
+  app.post("/internal/bot/reminders/due", { schema: { hide: true } }, async () => ({
+    items: await collectDueReminders(app.db, new Date(), (msg, err) => app.log.error({ err }, msg)),
+  }));
+
+  app.post(
+    "/internal/bot/reminders/:id/result",
+    {
+      schema: {
+        hide: true,
+        params: z.object({ id: z.string().uuid() }),
+        body: z.object({ result: z.enum(["sent", "failed", "blocked"]), error: z.string().max(300).nullish() }),
+      },
+    },
+    async (req, reply) => {
+      if (!(await reportDelivery(app.db, req.params.id, req.body.result, req.body.error))) throw new AppError(404, "not_found", "Delivery not found");
+      return reply.code(204).send();
     },
   );
 };

@@ -131,7 +131,8 @@ function addDaysIso(iso: string, n: number): string {
  * Активная программа. Если анкета изменилась: программа без ручных правок пересоздаётся автоматически,
  * с ручными правками — помечается «устаревшей» (пользователь решает сам).
  */
-export async function getActiveProgram(db: Db, userId: string, opts: { regenerate?: boolean } = {}): Promise<WorkoutProgramResponse> {
+/** `today` — локальная дата, для которой считать «следующую тренировку» (по умолчанию — сегодня пользователя). */
+export async function getActiveProgram(db: Db, userId: string, opts: { regenerate?: boolean; today?: string } = {}): Promise<WorkoutProgramResponse> {
   const src = await programInputFor(db, userId);
   if (!src) return { program: null, reason: "onboarding_required" };
   if (src.input.daysPerWeek <= 0) return { program: null, reason: "no_training_days" };
@@ -141,7 +142,7 @@ export async function getActiveProgram(db: Db, userId: string, opts: { regenerat
     row = await createProgram(db, userId, src.input);
   }
   const program = row.program as unknown as TrainingProgram;
-  const today = await userToday(db, userId);
+  const today = opts.today ?? (await userToday(db, userId));
   const dto: WorkoutProgramDto = {
     ...program,
     id: row.id,

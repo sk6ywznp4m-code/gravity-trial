@@ -47,6 +47,8 @@ model User {
   /// Накопленный игровой опыт (XP). Не является физиологическим показателем.
   xp               Int       @default(0)
   botStartedAt     DateTime? @map("bot_started_at") @db.Timestamptz(3)
+  /// Пользователь заблокировал бота (Telegram ответил 403): напоминания не шлём до нового /start.
+  botBlockedAt     DateTime? @map("bot_blocked_at") @db.Timestamptz(3)
   lastSeenAt       DateTime? @map("last_seen_at") @db.Timestamptz(3)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -70,6 +72,8 @@ model User {
   trainingPrograms TrainingProgram[]
   workoutSessions  WorkoutSession[]
   workoutSets      WorkoutSet[]
+  reminderSettings ReminderSettings?
+  notifications    NotificationDelivery[]
   idempotencyKeys  IdempotencyKey[]
   auditLogs        AuditLog[]
 
@@ -659,4 +663,63 @@ model WorkoutSet {
   @@unique([sessionId, exerciseIndex, setIndex])
   @@index([userId, exerciseId])
   @@map("workout_sets")
+}
+
+// ───────────────────────────── Этап 3б: напоминания ─────────────────────────────
+
+/// Настройки напоминаний. Нет строки — действуют значения по умолчанию (packages/shared/src/reminders.ts).
+/// Время — минуты от локальной полуночи в часовом поясе пользователя.
+model ReminderSettings {
+  userId            String   @id @map("user_id") @db.Uuid
+  enabled           Boolean  @default(true)
+  quietStart        Int      @map("quiet_start")
+  quietEnd          Int      @map("quiet_end")
+  motivationEnabled Boolean  @map("motivation_enabled")
+  motivationTime    Int      @map("motivation_time")
+  workoutEnabled    Boolean  @map("workout_enabled")
+  workoutTime       Int      @map("workout_time")
+  nutritionEnabled  Boolean  @map("nutrition_enabled")
+  nutritionTime     Int      @map("nutrition_time")
+  weighInEnabled    Boolean  @map("weigh_in_enabled")
+  weighInTime       Int      @map("weigh_in_time")
+  weighInDay        String   @map("weigh_in_day")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reminder_settings")
+}
+
+enum ReminderType {
+  motivation
+  workout
+  nutrition
+  weigh_in
+}
+
+enum DeliveryStatus {
+  claimed
+  sent
+  skipped
+  failed
+}
+
+/// Журнал отправок. Уникальность (пользователь, тип, локальный день, канал) — защита от дублей
+/// при перезапусках и нескольких экземплярах бота. Текст сообщения не хранится.
+model NotificationDelivery {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  type      ReminderType
+  localDate DateTime       @map("local_date") @db.Date
+  channel   String         @default("telegram")
+  status    DeliveryStatus @default(claimed)
+  error     String?
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt    DateTime?      @map("sent_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type, localDate, channel])
+  @@index([createdAt])
+  @@map("notification_deliveries")
 }

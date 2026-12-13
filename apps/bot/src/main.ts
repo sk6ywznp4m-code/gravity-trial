@@ -5,6 +5,7 @@ import { createApiClient } from "./api-client.js";
 import { COMMANDS, createBot } from "./bot.js";
 import { loadBotConfig } from "./config.js";
 import { MemoryDedupStore, RedisDedupStore, type DedupStore } from "./dedup.js";
+import { createReminderTick, startReminderLoop } from "./reminders.js";
 import { t } from "./texts.js";
 
 const config = loadBotConfig();
@@ -17,10 +18,11 @@ if (config.REDIS_URL) {
   console.warn("REDIS_URL is not set: update deduplication works per-process only");
 }
 
+const api = createApiClient(config.API_INTERNAL_URL, config.INTERNAL_API_TOKEN);
 const bot = createBot({
   token: config.TELEGRAM_BOT_TOKEN,
   webAppUrl: config.WEB_APP_URL,
-  api: createApiClient(config.API_INTERNAL_URL, config.INTERNAL_API_TOKEN),
+  api,
   dedup,
 });
 
@@ -29,6 +31,7 @@ const descriptions: Record<(typeof COMMANDS)[number], [string, string]> = {
   app: ["Открыть приложение", "Open the app"],
   food: ["Добавить питание", "Log food"],
   workout: ["Тренировка", "Workout"],
+  reminders: ["Напоминания", "Reminders"],
   progress: ["Мой прогресс", "My progress"],
   coach: ["ИИ-тренер", "AI coach"],
   settings: ["Настройки", "Settings"],
@@ -88,6 +91,23 @@ if (config.BOT_MODE === "webhook") {
   void bot.start({ allowed_updates: ["message", "callback_query"], onStart: (i) => console.warn(`bot @${i.username} polling`) });
 }
 
-const stop = () => void bot.stop().finally(() => process.exit(0));
+// Напоминания: раз в минуту спрашиваем у API, что пора отправить.
+let stopReminders = () => undefined as void;
+if (config.REMINDERS_ENABLED) {
+  const tick = createReminderTick({
+    api,
+    webAppUrl: config.WEB_APP_URL,
+    send: (chatId, text, keyboard) => bot.api.sendMessage(chatId, text, { parse_mode: "HTML", reply_markup: keyboard }),
+  });
+  stopReminders = startReminderLoop(tick);
+  console.warn("reminders: loop started (every 60s)");
+} else {
+  console.warn("reminders: disabled (REMINDERS_ENABLED=false)");
+}
+
+const stop = () => {
+  stopReminders();
+  void bot.stop().finally(() => process.exit(0));
+};
 process.once("SIGINT", stop);
 process.once("SIGTERM", stop);

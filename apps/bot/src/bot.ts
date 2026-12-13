@@ -25,7 +25,7 @@ export function pickPhoto(sizes: PhotoSize[]): PhotoSize | undefined {
   return [...sorted].reverse().find((p) => Math.max(p.width, p.height) <= 1600) ?? sorted[0];
 }
 
-export const COMMANDS = ["start", "app", "food", "workout", "progress", "coach", "settings", "help"] as const;
+export const COMMANDS = ["start", "app", "food", "workout", "reminders", "progress", "coach", "settings", "help"] as const;
 
 const locale = (ctx: Context): BotLocale => (ctx.from?.language_code?.startsWith("ru") || !ctx.from?.language_code ? "ru" : "en");
 
@@ -84,6 +84,7 @@ export function createBot(opts: CreateBotOptions): Bot {
   bot.command("app", (ctx) => ctx.reply(t(locale(ctx), "app"), { reply_markup: open(ctx) }));
   bot.command("food", (ctx) => ctx.reply(t(locale(ctx), "food"), { reply_markup: open(ctx, "nutrition") }));
   bot.command("workout", (ctx) => ctx.reply(t(locale(ctx), "workout"), { reply_markup: open(ctx, "workouts") }));
+  bot.command("reminders", (ctx) => ctx.reply(t(locale(ctx), "reminders"), { reply_markup: open(ctx, "settings/reminders") }));
   bot.command("coach", (ctx) => ctx.reply(t(locale(ctx), "coach"), { reply_markup: open(ctx, "coach") }));
   bot.command("settings", (ctx) => ctx.reply(t(locale(ctx), "settings"), { reply_markup: open(ctx, "settings") }));
   bot.command("help", (ctx) => ctx.reply(t(locale(ctx), "help"), { parse_mode: "HTML" }));

@@ -53,6 +53,8 @@ function setup(webAppUrl = "https://app.example.com") {
       weight: { value: 88.5, change: -0.5, date: "2026-12-13" },
     })),
     recognize: vi.fn(async () => ({ ok: true as const, recognition: RECOGNITION })),
+    dueReminders: vi.fn(async () => []),
+    reportReminder: vi.fn(async () => undefined),
   };
   const downloadFile = vi.fn(async () => Buffer.from("fake-image-bytes"));
   const bot = createBot({ token: "1:test", webAppUrl, api, dedup: new MemoryDedupStore(), botInfo, downloadFile });

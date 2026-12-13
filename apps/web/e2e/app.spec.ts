@@ -2,7 +2,7 @@ import { expect, openAsTelegramUser, test } from "./fixtures";
 
 const USER = { id: 424242, first_name: "Иван", language_code: "ru" };
 
-test.describe.serial("Fit AI — этапы 1–3", () => {
+test.describe.serial("Fit AI — этапы 1–3б", () => {
   test("вход через Telegram, согласия, анкета и расчёт нормы", async ({ page }) => {
     await openAsTelegramUser(page, USER);
 
@@ -236,6 +236,33 @@ test.describe.serial("Fit AI — этапы 1–3", () => {
     await expect(page.getByTestId("workout-next")).toContainText("Всё тело · B");
     await page.getByTestId("tab-home").click();
     await expect(page.getByTestId("home-workout-week")).toContainText("1");
+  });
+
+  test("напоминания: своё время тренировки, тихие часы, сохранение", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/settings");
+    await page.getByTestId("open-reminders").click();
+    await expect(page.getByTestId("reminders-screen")).toBeVisible();
+    await expect(page.getByTestId("reminders-master")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("rem-motivation-time")).toHaveValue("08:00");
+    await expect(page.getByTestId("rem-nutrition-time")).toHaveValue("20:00");
+
+    // Время в тихие часы — предупреждение
+    await page.getByTestId("rem-workout-time").fill("23:15");
+    await expect(page.getByTestId("rem-quiet-warning")).toContainText("Тренировка");
+    await page.getByTestId("rem-workout-time").fill("19:15");
+    await expect(page.getByTestId("rem-quiet-warning")).toHaveCount(0);
+
+    await page.getByTestId("rem-weigh-day-sun").click();
+    await page.getByTestId("rem-nutrition-toggle").click();
+    await page.getByTestId("rem-save").click();
+    await expect(page.getByText("Напоминания сохранены")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId("reminders-screen")).toBeVisible();
+    await expect(page.getByTestId("rem-workout-time")).toHaveValue("19:15");
+    await expect(page.getByTestId("rem-weigh-day-sun")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("rem-nutrition-toggle")).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByTestId("rem-nutrition-time")).toHaveCount(0);
   });
 
   test("подделанная initData отклоняется", async ({ page }) => {

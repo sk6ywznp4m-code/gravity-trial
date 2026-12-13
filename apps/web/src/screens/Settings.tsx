@@ -121,6 +121,11 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
           }
           onClick={() => navigate("settings/targets")}
         />
+        <Row
+          testId="open-reminders"
+          label={t("reminders.row")}
+          onClick={() => navigate("settings/reminders")}
+        />
         <Row label={t("settings.plan")} value={<Badge>{me.plan === "pro" ? "PRO" : t("settings.free")}</Badge>} />
       </Card>
 

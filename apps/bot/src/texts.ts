@@ -16,11 +16,13 @@ const ru: Record<string, (p: Params) => string> = {
   noWebApp: () => "Mini App ещё не опубликовано (WEB_APP_URL не задан или не https). Обратитесь к администратору.",
   app: () => "Открыть приложение:",
   food: () => "Пришлите фото еды или голосовое сообщение («200 г гречки и куриная грудка») — я распознаю и подготовлю запись. Дневник питания — в приложении:",
+  reminders: () =>
+    "🔔 Напоминания настраиваются в приложении: утренняя мотивация, тренировка в ваше время, вечерний итог по питанию и взвешивание. Можно выбрать время, тихие часы или выключить любое.",
   workout: () => "🏋️ Ваша программа тренировок — в приложении: подобрана по анкете с учётом оборудования и ограничений. Там же — тренировка с таймером отдыха, рекорды и история.",
   coach: () => "ИИ-тренер — в приложении: спросите про питание, тренировки или восстановление.",
   settings: () => "Настройки профиля, нормы и уведомлений — в приложении:",
   help: () =>
-    "<b>Команды</b>\n/start — регистрация и запуск\n/app — открыть приложение\n/food — питание\n/workout — тренировки\n/progress — мой прогресс\n/coach — ИИ-тренер\n/settings — настройки\n/help — помощь\n\nВопросы и обратная связь — ответьте на это сообщение.",
+    "<b>Команды</b>\n/start — регистрация и запуск\n/app — открыть приложение\n/food — питание\n/workout — тренировки\n/reminders — напоминания\n/progress — мой прогресс\n/coach — ИИ-тренер\n/settings — настройки\n/help — помощь\n\nВопросы и обратная связь — ответьте на это сообщение.",
   needOnboarding: () => "Сначала пройдите анкету в приложении — после этого здесь появится сводка.",
   progress: ({ s }) => {
     if (!s) return "";
@@ -76,11 +78,13 @@ const en: Record<string, (p: Params) => string> = {
   noWebApp: () => "The Mini App is not published yet (WEB_APP_URL is empty or not https).",
   app: () => "Open the app:",
   food: () => "Send a food photo or a voice message (“200 g buckwheat and chicken breast”) — I'll recognize it and prepare an entry. The food diary is in the app:",
+  reminders: () =>
+    "🔔 Reminders are set up in the app: morning motivation, workouts at your time, an evening nutrition check and weigh-ins. Pick times, quiet hours or turn any of them off.",
   workout: () => "🏋️ Your training program is in the app: built from your profile, equipment and limitations. Log workouts with a rest timer, records and history.",
   coach: () => "The AI coach is in the app: ask about nutrition, training or recovery.",
   settings: () => "Profile, targets and notifications settings are in the app:",
   help: () =>
-    "<b>Commands</b>\n/start — sign up\n/app — open the app\n/food — nutrition\n/workout — workouts\n/progress — my progress\n/coach — AI coach\n/settings — settings\n/help — help",
+    "<b>Commands</b>\n/start — sign up\n/app — open the app\n/food — nutrition\n/workout — workouts\n/reminders — reminders\n/progress — my progress\n/coach — AI coach\n/settings — settings\n/help — help",
   needOnboarding: () => "Please complete the questionnaire in the app first.",
   photoPurpose: () => "What's in the photo?",
   photoFood: () => "🍽 Food",
