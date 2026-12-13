@@ -39,7 +39,9 @@ RUN pnpm --filter @form/shared build \
 # ---------- запуск ----------
 FROM base AS runtime
 # Только production-зависимости серверных пакетов (без инструментов сборки и фронтенда).
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter '!@form/web' && pnpm rebuild
+# Движок миграций Prisma скачивается при сборке (prisma version), а не при старте сервера.
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter '!@form/web' && pnpm rebuild \
+  && cd apps/api && node_modules/.bin/prisma version
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/api/prisma apps/api/prisma
@@ -48,6 +50,8 @@ COPY --from=build /app/apps/bot/dist apps/bot/dist
 COPY --from=build /app/apps/worker/dist apps/worker/dist
 COPY --from=build /app/apps/web/dist apps/web/dist
 COPY docker/start.sh /app/docker/start.sh
+# Сервер работает от пользователя node: папке движков Prisma нужны права на запись.
+RUN chown -R node:node /app/node_modules/.pnpm/@prisma+engines@*
 ENV NODE_ENV=production PORT=3000 WEB_DIST_DIR=/app/apps/web/dist
 USER node
 EXPOSE 3000
