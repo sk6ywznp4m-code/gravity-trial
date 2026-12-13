@@ -141,6 +141,7 @@ Railway (https://railway.com) — хостинг, который сам соби
    TELEGRAM_BOT_TOKEN=<токен от BotFather>
    INTERNAL_API_TOKEN=<сгенерированная строка>
    DEV_AUTH_ENABLED=false
+   PORT=3000
    ```
 4. Сервис **api → Settings → Networking → Generate Domain**. Получите адрес вида `https://form-ai-production.up.railway.app`.
    Добавьте в Variables: `WEB_APP_URL=<этот адрес>`.
@@ -149,9 +150,9 @@ Railway (https://railway.com) — хостинг, который сам соби
    - **Variables**:
      ```
      NODE_ENV=production
-     TELEGRAM_BOT_TOKEN=<тот же токен>
-     INTERNAL_API_TOKEN=<тот же, что у api>
-     API_INTERNAL_URL=http://${{api.RAILWAY_PRIVATE_DOMAIN}}:3000
+     TELEGRAM_BOT_TOKEN=${{api.TELEGRAM_BOT_TOKEN}}
+     INTERNAL_API_TOKEN=${{api.INTERNAL_API_TOKEN}}
+     API_INTERNAL_URL=${{api.WEB_APP_URL}}
      WEB_APP_URL=${{api.WEB_APP_URL}}
      REDIS_URL=${{Redis.REDIS_URL}}
      BOT_MODE=polling
