@@ -12,9 +12,21 @@ export function normalizeUrl(raw: unknown): unknown {
   return v.replace(/\/+$/, "");
 }
 
+/** Убирает пробелы, кавычки, угловые скобки и случайный префикс «bot» у токена из @BotFather. */
+export function normalizeToken(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  return raw.replace(/\s+/g, "").replace(/^["'<]+|["'>]+$/g, "").replace(/^bot(?=\d+:)/i, "");
+}
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  TELEGRAM_BOT_TOKEN: z.string().min(10, "TELEGRAM_BOT_TOKEN is required"),
+  TELEGRAM_BOT_TOKEN: z.preprocess(
+    normalizeToken,
+    z
+      .string({ error: "TELEGRAM_BOT_TOKEN is required" })
+      .min(1, "TELEGRAM_BOT_TOKEN is required")
+      .regex(/^\d+:[A-Za-z0-9_-]{20,}$/, "TELEGRAM_BOT_TOKEN выглядит неправильно: нужен вид 1234567890:AAH... из @BotFather"),
+  ),
   /** Адрес API, по которому бот обращается к внутренним endpoint-ам. */
   API_INTERNAL_URL: z.preprocess(normalizeUrl, z.string().url().default("http://localhost:3000")),
   INTERNAL_API_TOKEN: z.string().min(16, "INTERNAL_API_TOKEN must be at least 16 chars"),

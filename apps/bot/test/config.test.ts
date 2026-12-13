@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadBotConfig, normalizeUrl } from "../src/config.js";
 
-const base = { TELEGRAM_BOT_TOKEN: "123456:token_for_tests", INTERNAL_API_TOKEN: "0123456789abcdef" };
+const base = { TELEGRAM_BOT_TOKEN: "123456:token_for_tests_only_abcdef", INTERNAL_API_TOKEN: "0123456789abcdef" };
 
 describe("конфигурация бота", () => {
   it("исправляет типичные ошибки ввода адреса", () => {
@@ -32,5 +32,22 @@ describe("конфигурация бота", () => {
     } catch (e) {
       expect((e as Error).message).not.toContain("short\"");
     }
+  });
+});
+
+describe("токен бота", () => {
+  it("очищает токен от пробелов, кавычек, скобок и префикса bot", async () => {
+    const { normalizeToken } = await import("../src/config.js");
+    const good = "1234567890:AAHabcdefghijklmnopqrstuvwxyz_-12345";
+    expect(normalizeToken(` ${good} `)).toBe(good);
+    expect(normalizeToken(`<${good}>`)).toBe(good);
+    expect(normalizeToken(`"${good}"`)).toBe(good);
+    expect(normalizeToken(`bot${good}`)).toBe(good);
+    expect(normalizeToken(`1234567890:AAHabc defghijklmnopqrstuvwxyz_-12345`)).toBe(good);
+  });
+
+  it("явно сообщает о токене неправильного вида", () => {
+    expect(() => loadBotConfig({ ...base, TELEGRAM_BOT_TOKEN: "<токен бота>" })).toThrow(/выглядит неправильно/);
+    expect(() => loadBotConfig({ INTERNAL_API_TOKEN: "0123456789abcdef" })).toThrow(/TELEGRAM_BOT_TOKEN is required/);
   });
 });

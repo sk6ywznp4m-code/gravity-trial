@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { webhookCallback } from "grammy";
+import { GrammyError, webhookCallback } from "grammy";
 import { Redis } from "ioredis";
 import { createApiClient } from "./api-client.js";
 import { COMMANDS, createBot } from "./bot.js";
@@ -45,6 +45,22 @@ if (!config.WEB_APP_URL.startsWith("https://")) console.warn("WEB_APP_URL не h
 void fetch(new URL("/v1/health", config.API_INTERNAL_URL), { signal: AbortSignal.timeout(10_000) })
   .then((r) => console.warn(`API health check: HTTP ${r.status}`))
   .catch((err: Error) => console.error(`API health check failed: ${err.message} — проверьте API_INTERNAL_URL`));
+
+// Проверка токена: при ошибке — понятное сообщение в логах вместо длинного стека.
+try {
+  const me = await bot.api.getMe();
+  console.warn(`Telegram token OK: @${me.username}`);
+} catch (err) {
+  if (err instanceof GrammyError && (err.error_code === 401 || err.error_code === 404)) {
+    console.error(
+      `Telegram отклонил TELEGRAM_BOT_TOKEN (${err.error_code} ${err.description}). ` +
+        "Скопируйте токен заново из @BotFather (/mybots → бот → API Token) и вставьте без пробелов и кавычек.",
+    );
+  } else {
+    console.error("Не удалось связаться с Telegram:", err instanceof Error ? err.message : String(err));
+  }
+  process.exit(1);
+}
 
 // Команды и кнопка меню — оформление; сбой Telegram API здесь не должен останавливать бота.
 try {
