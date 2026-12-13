@@ -1,0 +1,68 @@
+# Локальный запуск FORM AI в Docker.
+#   Только базы для разработки:   docker compose up -d postgres redis   (затем pnpm dev)
+#   Всё приложение целиком:       docker compose --profile app up --build
+#   + Telegram-бот:               docker compose --profile app --profile bot up --build
+# Секреты берутся из файла .env в корне (скопируйте .env.example → .env).
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-public.ecr.aws/docker/library/postgres:17-alpine}
+    environment:
+      POSTGRES_USER: form
+      POSTGRES_PASSWORD: form
+      POSTGRES_DB: form_ai_dev
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U form -d form_ai_dev"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: ${REDIS_IMAGE:-public.ecr.aws/docker/library/redis:7-alpine}
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build: .
+    env_file: [{ path: .env, required: false }]
+    environment:
+      NODE_ENV: ${COMPOSE_NODE_ENV:-development}
+      DATABASE_URL: postgresql://form:form@postgres:5432/form_ai_dev
+      REDIS_URL: redis://redis:6379
+      WEB_APP_URL: http://localhost:3000
+    ports: ["3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    profiles: ["app"]
+    build: .
+    command: ["node", "/app/apps/worker/dist/main.js"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      DATABASE_URL: postgresql://form:form@postgres:5432/form_ai_dev
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      api: { condition: service_started }
+
+  bot:
+    profiles: ["bot"]
+    build: .
+    command: ["node", "/app/apps/bot/dist/main.js"]
+    env_file: [{ path: .env, required: false }]
+    environment:
+      API_INTERNAL_URL: http://api:3000
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      api: { condition: service_started }
+
+volumes:
+  pgdata:

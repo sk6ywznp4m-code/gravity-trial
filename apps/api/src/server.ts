@@ -2,6 +2,7 @@ import { Redis } from "ioredis";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db.js";
+import { seedReferenceFoods } from "./services/reference-foods.js";
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
@@ -19,6 +20,16 @@ if (config.REDIS_URL) {
 }
 
 const app = await buildApp({ config, db, redis });
+
+// Справочник продуктов — идемпотентный upsert; так новая база сразу готова к работе.
+if (config.SEED_REFERENCE_FOODS) {
+  try {
+    const n = await seedReferenceFoods(db);
+    app.log.info({ count: n }, "reference foods ensured");
+  } catch (err) {
+    app.log.error({ err }, "reference foods seeding failed");
+  }
+}
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");

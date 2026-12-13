@@ -25,6 +25,10 @@ const envSchema = z.object({
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(120),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   CONSENT_VERSION: z.string().default("2026-12"),
+  /** Каталог собранного Mini App (apps/web/dist). Если задан — API раздаёт его на том же домене. */
+  WEB_DIST_DIR: z.string().optional().default(""),
+  /** Загружать справочник продуктов при старте (идемпотентно). */
+  SEED_REFERENCE_FOODS: bool.default(true),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & { devAuthAllowed: boolean };

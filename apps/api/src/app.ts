@@ -5,6 +5,9 @@ import jwt from "@fastify/jwt";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
+import fastifyStatic from "@fastify/static";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -67,7 +70,12 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   app.decorate("config", config);
   app.decorateRequest("userId", "");
 
-  await app.register(helmet, { contentSecurityPolicy: false });
+  // Mini App открывается во фрейме Telegram Web, поэтому X-Frame-Options отключён,
+  // а разрешённые родители заданы через CSP frame-ancestors.
+  await app.register(helmet, { frameguard: false, contentSecurityPolicy: false });
+  app.addHook("onSend", async (_req, reply) => {
+    reply.header("content-security-policy", "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
+  });
   const origins = config.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
   await app.register(cors, {
     origin: origins.length ? origins : config.NODE_ENV !== "production",
@@ -159,7 +167,28 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     });
   });
 
-  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: { code: "not_found", message: "Route not found" } }));
+  // Раздача собранного Mini App с того же домена (одна HTTPS-ссылка для BotFather, без CORS).
+  const webDir = config.WEB_DIST_DIR ? resolve(config.WEB_DIST_DIR) : "";
+  const serveWeb = Boolean(webDir) && existsSync(resolve(webDir, "index.html"));
+  if (serveWeb) {
+    await app.register(fastifyStatic, {
+      root: webDir,
+      wildcard: false,
+      maxAge: "1h",
+      setHeaders: (reply, path) => {
+        // index.html не кэшируем, чтобы обновления приложения доходили сразу.
+        if (path.endsWith("index.html")) reply.header("cache-control", "no-cache");
+        else if (path.includes("/assets/")) reply.header("cache-control", "public, max-age=31536000, immutable");
+      },
+    });
+  }
+
+  app.setNotFoundHandler((req, reply) => {
+    if (serveWeb && req.method === "GET" && !req.url.startsWith("/v1/") && req.headers.accept?.includes("text/html")) {
+      return reply.type("text/html").header("cache-control", "no-cache").sendFile("index.html");
+    }
+    return reply.code(404).send({ error: { code: "not_found", message: "Route not found" } });
+  });
 
   await app.register(registerRoutes, { prefix: "/v1" });
   app.get("/health", { schema: { hide: true } }, async () => ({ ok: true }));

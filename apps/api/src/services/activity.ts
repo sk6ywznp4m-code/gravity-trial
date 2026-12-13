@@ -18,7 +18,7 @@ export async function recordActivity(
   const date = toDbDate(localDate);
   const existing = await tx.activityDay.findUnique({ where: { userId_localDate: { userId, localDate: date } } });
 
-  let xp = 0;
+  let xp: number;
   if (kind === "meal") {
     const mealXpSoFar = (existing?.mealsLogged ?? 0) * XP_RULES.mealLogged;
     xp = mealXpSoFar + XP_RULES.mealLogged <= XP_RULES.maxMealXpPerDay ? XP_RULES.mealLogged : 0;

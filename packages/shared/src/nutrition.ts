@@ -219,14 +219,13 @@ export function distributeMacros(
 ): Omit<MacroTargets, "kcal"> {
   const proteinKcal = proteinG * KCAL_PER_GRAM.protein;
   let fatG = Math.max(FAT_PER_KG * refWeightKg, (FAT_MIN_SHARE * kcal) / KCAL_PER_GRAM.fat);
-  let carbsG = (kcal - proteinKcal - fatG * KCAL_PER_GRAM.fat) / KCAL_PER_GRAM.carbs;
+  const carbsG = (kcal - proteinKcal - fatG * KCAL_PER_GRAM.fat) / KCAL_PER_GRAM.carbs;
 
   if (carbsG < CARBS_SOFT_MIN_G) {
     const minFat = FAT_MIN_PER_KG * refWeightKg;
     const neededKcal = (CARBS_SOFT_MIN_G - carbsG) * KCAL_PER_GRAM.carbs;
     const fatReduction = Math.min(neededKcal / KCAL_PER_GRAM.fat, Math.max(0, fatG - minFat));
     fatG -= fatReduction;
-    carbsG = (kcal - proteinKcal - fatG * KCAL_PER_GRAM.fat) / KCAL_PER_GRAM.carbs;
   }
 
   const p = Math.round(proteinG);
