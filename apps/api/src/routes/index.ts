@@ -5,6 +5,7 @@ import { internalRoutes } from "./internal.js";
 import { miscRoutes } from "./misc.js";
 import { nutritionRoutes } from "./nutrition.js";
 import { profileRoutes } from "./profile.js";
+import { workoutRoutes } from "./workouts.js";
 
 export const registerRoutes: FastifyPluginAsync = async (app) => {
   app.get("/health", { schema: { tags: ["system"], security: [] } }, async () => {
@@ -15,6 +16,7 @@ export const registerRoutes: FastifyPluginAsync = async (app) => {
   await app.register(profileRoutes);
   await app.register(nutritionRoutes);
   await app.register(aiRoutes);
+  await app.register(workoutRoutes);
   await app.register(miscRoutes);
   await app.register(internalRoutes);
 };

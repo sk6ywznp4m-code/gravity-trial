@@ -1,3 +1,4 @@
+import type { NextWorkoutDto, WorkoutWeekDto } from "./workouts.js";
 /**
  * Типы ответов API (DTO). Сервер обязан возвращать именно эти формы.
  */
@@ -148,13 +149,9 @@ export interface HomeDto {
     target: NutritionTargetDto | null;
     remaining: (Nutrients & { kcalProgress: number }) | null;
   };
-  nextWorkout: null | {
-    title: string;
-    startsAt: string | null;
-    durationMin: number;
-    exerciseCount: number;
-    muscleGroups: string[];
-  };
+  /** Следующая тренировка по программе (этап 3) и выполнение плана недели. */
+  nextWorkout: NextWorkoutDto | null;
+  workoutWeek: WorkoutWeekDto | null;
   unreadNotifications: number;
 }
 

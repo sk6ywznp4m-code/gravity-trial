@@ -1,6 +1,7 @@
 import { CONSENT_TYPES, consentInputSchema, onboardingSchema, preferencesSchema, profileUpdateSchema } from "@form/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { deleteProgramsOnHealthRevoke } from "../services/workouts.js";
 import { AppError } from "../lib/errors.js";
 import { getTargetForDate, recalculateTargets } from "../services/nutrition-targets.js";
 import { getProfile, saveProfile } from "../services/profile.js";
@@ -47,6 +48,8 @@ export const profileRoutes: FastifyPluginAsyncZod = async (app) => {
           // Отзыв согласия на данные о здоровье — удаляем сами данные.
           if (c.type === "health_data" && !c.granted) {
             await tx.healthConstraint.deleteMany({ where: { userId } });
+            // Программа тренировок построена с учётом ограничений здоровья — удаляем, она пересоздастся без них.
+            await deleteProgramsOnHealthRevoke(tx, userId);
           }
         }
         await tx.auditLog.create({

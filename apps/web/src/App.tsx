@@ -9,7 +9,8 @@ import { devAuthAvailable, useSession } from "./lib/session";
 import { HomeScreen } from "./screens/Home";
 import { Onboarding } from "./screens/onboarding/Onboarding";
 import { CoachScreen } from "./screens/Coach";
-import { WorkoutsScreen } from "./screens/Placeholders";
+import { ActiveWorkoutScreen } from "./screens/workouts/ActiveWorkout";
+import { WorkoutsScreen } from "./screens/workouts/Workouts";
 import { ProfileEditScreen, SettingsScreen, TargetsScreen } from "./screens/Settings";
 
 // Экраны с графиками (Recharts) грузятся по требованию — главная открывается быстрее.
@@ -67,7 +68,8 @@ export function App() {
     <Suspense fallback={<CenterSpinner />}>
       {route === "home" && <HomeScreen navigate={navigate} />}
       {route === "nutrition" && <NutritionScreen today={today} />}
-      {route === "workouts" && <WorkoutsScreen />}
+      {route === "workouts" && <WorkoutsScreen navigate={navigate} />}
+      {route === "workouts/active" && <ActiveWorkoutScreen navigate={navigate} />}
       {route === "progress" && <ProgressScreen today={today} />}
       {route === "coach" && <CoachScreen />}
       {route === "settings" && <SettingsScreen navigate={navigate} />}

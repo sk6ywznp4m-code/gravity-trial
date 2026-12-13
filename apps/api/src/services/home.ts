@@ -12,6 +12,7 @@ import {
 } from "@form/shared";
 import type { Db } from "../db.js";
 import { getDiaryDay } from "./diary.js";
+import { getActiveProgram } from "./workouts.js";
 import { targetToDto } from "./nutrition-targets.js";
 import { fromDbDate, toDbDate, todayFor } from "./time.js";
 
@@ -22,7 +23,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 export async function getHome(db: Db, userId: string): Promise<HomeDto> {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
-    include: { profile: { select: { displayName: true } } },
+    include: { profile: { select: { displayName: true, onboardingCompletedAt: true } } },
   });
   const today = todayFor(user.timeZone);
 
@@ -80,6 +81,7 @@ export async function getHome(db: Db, userId: string): Promise<HomeDto> {
   const activeDates = activity.map((a) => fromDbDate(a.localDate));
   const workoutsCompleted = activity.reduce((s, a) => s + a.workouts, 0);
   const journey = journeyLevel(user.xp);
+  const workouts = user.profile?.onboardingCompletedAt ? (await getActiveProgram(db, userId)).program : null;
 
   return {
     today,
@@ -101,8 +103,8 @@ export async function getHome(db: Db, userId: string): Promise<HomeDto> {
       target: diary.target,
       remaining: diary.target ? remainingAgainstTarget(diary.totals, diary.target) : null,
     },
-    // Тренировочный модуль — этап 3. До этого блок показывает пустое состояние.
-    nextWorkout: null,
+    nextWorkout: workouts?.next ?? null,
+    workoutWeek: workouts?.week ?? null,
     unreadNotifications: 0,
   };
 }

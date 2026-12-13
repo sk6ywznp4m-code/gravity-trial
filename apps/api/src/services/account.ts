@@ -23,6 +23,8 @@ export async function exportUserData(db: Db, userId: string) {
       recognitions: true,
       aiMessages: true,
       aiUsage: true,
+      trainingPrograms: true,
+      workoutSessions: { include: { sets: true } },
     },
   });
   return JSON.parse(

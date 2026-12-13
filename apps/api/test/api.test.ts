@@ -311,7 +311,9 @@ describe("замеры и главная", () => {
     expect(h.metrics.fatMass.source).toBe("calculated");
     expect(h.metrics.bodyFat.isCalculated).toBe(false);
     expect(h.streakDays).toBeGreaterThanOrEqual(1);
-    expect(h.nextWorkout).toBeNull();
+    // Этап 3: после анкеты на главной есть ближайшая тренировка из программы.
+    expect(h.nextWorkout?.dayKey).toBe("A");
+    expect(h.workoutWeek?.planned).toBeGreaterThan(0);
   });
 
   it("пустой замер отклоняется", async () => {

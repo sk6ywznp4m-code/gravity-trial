@@ -1,10 +1,11 @@
-import type { CoachMessageDto } from "@form/shared";
+import { getExercise, type CoachMessageDto } from "@form/shared";
 import type { Db } from "../db.js";
 import type { AiService } from "../lib/ai/index.js";
 import type { ChatMessage } from "../lib/ai/provider.js";
 import { getDiaryDay } from "./diary.js";
 import { getProfile } from "./profile.js";
 import { todayFor } from "./time.js";
+import { getActiveProgram } from "./workouts.js";
 
 /** Сколько последних сообщений передаётся модели как контекст беседы. */
 const HISTORY_FOR_MODEL = 12;
@@ -52,6 +53,21 @@ export async function buildCoachContext(db: Db, userId: string): Promise<string>
   }
   if (day.target) {
     lines.push(`Дневная норма (расчёт приложения): ${day.target.kcal} ккал, белки ${day.target.proteinG} г, жиры ${day.target.fatG} г, углеводы ${day.target.carbsG} г.`);
+  }
+  if (p.onboardingCompleted) {
+    const { program } = await getActiveProgram(db, userId);
+    if (program?.next) {
+      const nextDay = program.days.find((d) => d.key === program.next!.dayKey);
+      const names = nextDay?.exercises.map((e) => getExercise(e.exerciseId)?.nameRu ?? e.exerciseId).join(", ");
+      lines.push(
+        `Программа тренировок приложения (${program.schedule.join(", ")}): на этой неделе выполнено ${program.week.done} из ${program.week.planned}. ` +
+          `Следующая (${program.next.date}): ${names}.`,
+      );
+      // Ограничения программы известны только при согласии на данные о здоровье.
+      if (program.healthAware && program.excluded.length) {
+        lines.push(`Из программы исключены по здоровью: ${program.excluded.map((x) => getExercise(x.exerciseId)?.nameRu ?? x.exerciseId).join(", ")} — не советуй их.`);
+      }
+    }
   }
   lines.push(`Съедено сегодня: ${Math.round(day.totals.kcal)} ккал, Б ${Math.round(day.totals.proteinG)} / Ж ${Math.round(day.totals.fatG)} / У ${Math.round(day.totals.carbsG)} г (записей: ${day.items.length}).`);
   return lines.join("\n");

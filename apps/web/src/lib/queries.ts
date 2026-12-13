@@ -19,6 +19,14 @@ import type {
   CoachMessageDto,
   RecognitionConfirmInput,
   RecognitionDto,
+  ExerciseAlternativesDto,
+  ProgramReplaceInput,
+  WorkoutFinishInput,
+  WorkoutHistoryDto,
+  WorkoutProgramResponse,
+  WorkoutSessionDto,
+  WorkoutSetDto,
+  WorkoutSetUpdateInput,
 } from "@form/shared";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, newIdempotencyKey } from "./api";
@@ -45,6 +53,10 @@ export const keys = {
   aiStatus: ["ai-status"] as const,
   recognition: (id: string) => ["recognition", id] as const,
   coach: ["coach"] as const,
+  workoutProgram: ["workout-program"] as const,
+  workoutCurrent: ["workout-current"] as const,
+  workoutHistory: ["workout-history"] as const,
+  alternatives: (exerciseId: string) => ["workout-alternatives", exerciseId] as const,
 };
 
 /** Любое изменение дневника пересчитывает всё связанное: день, главную, статистику, недавние. */
@@ -243,5 +255,124 @@ export function useClearCoach() {
   return useMutation({
     mutationFn: () => api<void>("/coach/messages", { method: "DELETE" }),
     onSuccess: () => qc.setQueryData(keys.coach, { messages: [] }),
+  });
+}
+
+// ───── Тренировки ─────
+
+export const useWorkoutProgram = () =>
+  useQuery({ queryKey: keys.workoutProgram, queryFn: () => api<WorkoutProgramResponse>("/workouts/program") });
+export const useWorkoutHistory = () =>
+  useQuery({ queryKey: keys.workoutHistory, queryFn: () => api<WorkoutHistoryDto>("/workouts/history?limit=20") });
+export const useCurrentWorkout = () =>
+  useQuery({ queryKey: keys.workoutCurrent, queryFn: () => api<{ session: WorkoutSessionDto | null }>("/workouts/current") });
+export const useAlternatives = (exerciseId: string | null) =>
+  useQuery({
+    queryKey: keys.alternatives(exerciseId ?? ""),
+    queryFn: () => api<ExerciseAlternativesDto>(`/workouts/alternatives?exerciseId=${encodeURIComponent(exerciseId ?? "")}`),
+    enabled: Boolean(exerciseId),
+  });
+
+/** После изменений тренировки обновляются программа (следующий день), главная и история. */
+function useInvalidateWorkouts() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: keys.workoutProgram });
+    void qc.invalidateQueries({ queryKey: keys.workoutHistory });
+    void qc.invalidateQueries({ queryKey: keys.home });
+  };
+}
+
+export function useRegenerateProgram() {
+  const inv = useInvalidateWorkouts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<WorkoutProgramResponse>("/workouts/program/regenerate", { method: "POST" }),
+    onSuccess: (d) => {
+      qc.setQueryData(keys.workoutProgram, d);
+      inv();
+    },
+  });
+}
+export function useReplaceExercise() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ProgramReplaceInput) => api<WorkoutProgramResponse>("/workouts/program/replace", { method: "POST", body: input }),
+    onSuccess: (d) => {
+      qc.setQueryData(keys.workoutProgram, d);
+      void qc.invalidateQueries({ queryKey: keys.home });
+    },
+  });
+}
+
+export function useStartWorkout() {
+  const inv = useInvalidateWorkouts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dayKey?: string) => api<WorkoutSessionDto>("/workouts/sessions", { method: "POST", body: dayKey ? { dayKey } : {} }),
+    onSuccess: (s) => {
+      qc.setQueryData(keys.workoutCurrent, { session: s });
+      inv();
+    },
+  });
+}
+
+/** Подходы меняются часто: ответ сразу кладём в кэш, без перезапроса всей тренировки. */
+export function useUpdateSet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { sessionId: string; setId: string; patch: WorkoutSetUpdateInput }) =>
+      api<WorkoutSetDto>(`/workouts/sessions/${v.sessionId}/sets/${v.setId}`, { method: "PATCH", body: v.patch }),
+    onSuccess: (set) => {
+      qc.setQueryData<{ session: WorkoutSessionDto | null }>(keys.workoutCurrent, (old) =>
+        old?.session
+          ? { session: { ...old.session, exercises: old.session.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => (s.id === set.id ? set : s)) })) } }
+          : old,
+      );
+    },
+  });
+}
+export function useAddSet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { sessionId: string; exerciseIndex: number }) =>
+      api<WorkoutSessionDto>(`/workouts/sessions/${v.sessionId}/sets`, { method: "POST", body: { exerciseIndex: v.exerciseIndex } }),
+    onSuccess: (s) => qc.setQueryData(keys.workoutCurrent, { session: s }),
+  });
+}
+export function useDeleteSet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { sessionId: string; setId: string }) => api<void>(`/workouts/sessions/${v.sessionId}/sets/${v.setId}`, { method: "DELETE" }),
+    onSuccess: (_d, v) => {
+      qc.setQueryData<{ session: WorkoutSessionDto | null }>(keys.workoutCurrent, (old) =>
+        old?.session
+          ? { session: { ...old.session, exercises: old.session.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.id !== v.setId) })) } }
+          : old,
+      );
+    },
+  });
+}
+export function useFinishWorkout() {
+  const inv = useInvalidateWorkouts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { sessionId: string; input: WorkoutFinishInput }) =>
+      api<WorkoutSessionDto>(`/workouts/sessions/${v.sessionId}/finish`, { method: "POST", body: v.input }),
+    onSuccess: () => {
+      qc.setQueryData(keys.workoutCurrent, { session: null });
+      inv();
+    },
+  });
+}
+export function useDiscardWorkout() {
+  const inv = useInvalidateWorkouts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => api<void>(`/workouts/sessions/${sessionId}/discard`, { method: "POST" }),
+    onSuccess: () => {
+      qc.setQueryData(keys.workoutCurrent, { session: null });
+      inv();
+    },
   });
 }

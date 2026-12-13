@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Journey } from "../components/Journey";
 import { CalorieRing, MacroBar } from "../components/nutrition-viz";
 import { PageHeader, Screen } from "../components/Shell";
-import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle } from "../components/ui";
+import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, cx } from "../components/ui";
 import { fmt, formatDate, greetingKey, longToday, signed } from "../lib/format";
 import { useHome } from "../lib/queries";
 import type { Route } from "../lib/router";
@@ -143,17 +143,34 @@ export function HomeScreen({ navigate }: { navigate: (r: Route) => void }) {
       </Card>
 
       <SectionTitle>{t("home.nextWorkout")}</SectionTitle>
-      <Card onClick={() => navigate("workouts")} testId="home-workout">
+      <Card onClick={() => navigate(data.nextWorkout?.inProgressSessionId ? "workouts/active" : "workouts")} testId="home-workout">
         <div className="flex items-center gap-4">
-          <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-card-2">
-            <Dumbbell className="size-5 text-ink-2" />
+          <div className={cx("grid size-12 shrink-0 place-items-center rounded-2xl", data.nextWorkout ? "bg-accent/15" : "bg-card-2")}>
+            <Dumbbell className={cx("size-5", data.nextWorkout ? "text-accent" : "text-ink-2")} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <Badge>{t("common.stage", { n: 3 })}</Badge>
-            </div>
-            <p className="mt-1 text-[14px] text-ink-2">{t("home.noWorkout")}</p>
+            {data.nextWorkout ? (
+              <>
+                <div className="text-[16px] font-bold leading-tight">{t(`workouts.day.${data.nextWorkout.titleKey}`)}</div>
+                <div className="mt-1 text-[13px] text-ink-2">
+                  {data.nextWorkout.inProgressSessionId
+                    ? t("workouts.continue")
+                    : `${data.nextWorkout.isToday ? t("workouts.today") : formatDate(data.nextWorkout.date, { weekday: "short", day: "numeric", month: "short" })} · ${t("workouts.exercises", { n: data.nextWorkout.exerciseCount })}`}
+                </div>
+              </>
+            ) : (
+              <p className="text-[14px] text-ink-2">{t("home.noWorkout")}</p>
+            )}
           </div>
+          {data.workoutWeek && data.workoutWeek.planned > 0 && (
+            <div className="shrink-0 text-right" data-testid="home-workout-week">
+              <div className="num text-[18px] font-bold leading-none">
+                {data.workoutWeek.done}
+                <span className="text-[13px] text-ink-3">/{data.workoutWeek.planned}</span>
+              </div>
+              <div className="mt-1 text-[11px] text-ink-3">{t("home.thisWeek")}</div>
+            </div>
+          )}
         </div>
       </Card>
 

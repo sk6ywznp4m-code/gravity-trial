@@ -67,6 +67,9 @@ model User {
   recognitions     FoodRecognition[]
   aiMessages       AiMessage[]
   aiUsage          AiUsage[]
+  trainingPrograms TrainingProgram[]
+  workoutSessions  WorkoutSession[]
+  workoutSets      WorkoutSet[]
   idempotencyKeys  IdempotencyKey[]
   auditLogs        AuditLog[]
 
@@ -565,4 +568,95 @@ model AiUsage {
 
   @@index([userId, localDate, kind])
   @@map("ai_usage")
+}
+
+// ───────────────────────────── Тренировки (этап 3) ─────────────────────────────
+
+/// Программа тренировок, сгенерированная кодом (packages/shared/src/training.ts) по анкете.
+/// Активна не больше одной (частичный уникальный индекс в миграции).
+/// Данные о здоровье в снимке не хранятся: при отзыве согласия health_data программы удаляются.
+model TrainingProgram {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  active           Boolean  @default(true)
+  generatorVersion String   @map("generator_version")
+  /// Отпечаток входных данных генерации: изменилась анкета — программа помечается устаревшей.
+  inputKey         String   @map("input_key")
+  /// Дни, упражнения, расписание, исключения (JSON TrainingProgram).
+  program          Json
+  /// Пользователь заменял упражнения вручную.
+  customized       Boolean  @default(false)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions WorkoutSession[]
+
+  @@index([userId, active])
+  @@map("training_programs")
+}
+
+enum WorkoutStatus {
+  in_progress
+  completed
+  discarded
+}
+
+/// Тренировка: план (снимок упражнений дня) + фактические подходы.
+/// Незавершённая тренировка у пользователя одна (частичный уникальный индекс в миграции).
+model WorkoutSession {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  programId    String?       @map("program_id") @db.Uuid
+  dayKey       String?       @map("day_key")
+  titleKey     String?       @map("title_key")
+  status       WorkoutStatus @default(in_progress)
+  /// Локальная дата пользователя (часовой пояс — на момент начала).
+  localDate    DateTime      @map("local_date") @db.Date
+  startedAt    DateTime      @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt   DateTime?     @map("finished_at") @db.Timestamptz(3)
+  durationMin  Int?          @map("duration_min")
+  /// Общая тяжесть тренировки по ощущениям, 1–10.
+  rpe          Int?
+  notes        String?
+  /// Оценка расхода энергии (source: calculated), ккал. В норму повторно не прибавляется.
+  kcalEstimate Int?          @map("kcal_estimate")
+  volumeKg     Int?          @map("volume_kg")
+  /// Снимок плана: [{ exerciseId, sets, repsMin, repsMax, restSec, rpe }].
+  plan         Json
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program TrainingProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+  sets    WorkoutSet[]
+
+  @@index([userId, localDate])
+  @@index([userId, status])
+  @@map("workout_sessions")
+}
+
+model WorkoutSet {
+  id            String   @id @default(uuid()) @db.Uuid
+  sessionId     String   @map("session_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  /// Идентификатор упражнения из каталога (packages/shared/src/exercises.ts).
+  exerciseId    String   @map("exercise_id")
+  /// Позиция упражнения в плане тренировки.
+  exerciseIndex Int      @map("exercise_index")
+  setIndex      Int      @map("set_index")
+  weightKg      Float?   @map("weight_kg")
+  reps          Int?
+  durationSec   Int?     @map("duration_sec")
+  rpe           Float?
+  completed     Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  session WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, exerciseIndex, setIndex])
+  @@index([userId, exerciseId])
+  @@map("workout_sets")
 }

@@ -25,7 +25,8 @@ export async function recordActivity(
   } else if (kind === "measurement") {
     xp = (existing?.measurements ?? 0) === 0 ? XP_RULES.measurement : 0;
   } else if (kind === "workout") {
-    xp = XP_RULES.workoutCompleted;
+    // XP за тренировку — один раз в день (вторая тренировка за день норму и игру не «накручивает»).
+    xp = (existing?.workouts ?? 0) === 0 ? XP_RULES.workoutCompleted : 0;
   } else {
     xp = XP_RULES.onboardingCompleted;
   }

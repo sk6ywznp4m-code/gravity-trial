@@ -102,12 +102,27 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 |---|---|
 | 2. ИИ (сделано) | `food_recognitions` (черновик: позиции, совпадение со справочником, снимок ценности на 100 г, статус pending/confirmed/discarded), `ai_messages` (история тренера), `ai_usage` (модель, токены, секунды аудио, `local_date` — лимиты и стоимость) |
 | 2+. Позже | `food_sources` (USDA/OFF кэш с датой обновления), `recipes`, `recipe_items`, `water_logs` |
-| 3. Тренировки | `exercises` (группы мышц, оборудование, нагрузка на поясницу, противопоказания), `exercise_media`, `workout_programs`, `program_weeks`, `workout_templates`, `workout_sessions`, `session_sets` (вес, повторы, RPE), `personal_records`, `reminders` (тип, локальное время, тихие часы), `notification_deliveries` (канал: telegram/apns/fcm, статус) |
+| 3а. Тренировки (сделано) | `training_programs` (активная одна — частичный уникальный индекс; программа JSON, `input_key` — отпечаток анкеты без данных здоровья, `customized`), `workout_sessions` (одна незавершённая; `local_date`, длительность, RPE, заметка, оценка ккал, объём, снимок плана), `workout_sets` (вес, повторы/секунды, RPE, выполнен). Каталог упражнений — в коде (`packages/shared/src/exercises.ts`), не в БД |
+| 3б. Напоминания | `reminders` (тип, локальное время, тихие часы), `notification_deliveries` (канал: telegram/apns/fcm, статус); позже `exercise_media` |
 | 4. Геймификация | `achievements`, `user_achievements`, `challenges`, `challenge_participants`, `journey_events` |
 | 5. Монетизация и админка | `subscriptions`, `payments` (провайдер, внешний ID, статус, идемпотентность webhook), `plans`, `promo_codes`, `admin_users`, `content_moderation`, `feature_flags` |
 
 Принципы для будущих таблиц: время — UTC + `local_date`; снимки данных вместо ссылок там, где важна история;
 внешние ID платёжных и ИИ-провайдеров — уникальные ключи для идемпотентности; персональные данные — каскадное удаление.
+
+## Тренировки (этап 3а)
+
+- `packages/shared/src/exercises.ts` — каталог ~50 упражнений: тип движения, оборудование, уровень, нагрузка (осевая, поясница, колени,
+  плечи, ударная, натуживание), шаг прибавки веса, подсказки техники RU/EN.
+- `packages/shared/src/training.ts` — правила безопасности (`exerciseExclusions`: поясница, грыжа, колени, плечи, давление/сердце,
+  беременность; `maxRpeFor`, `needsDoctorClearance`), генератор программ (`generateProgram`: сплит по числу дней, дозировка по цели и
+  уровню, финишер для снижения жира), расписание, двойная прогрессия с разгрузкой (`suggestNext`), рекорды (e1RM по Эпли, повторы,
+  время), объём, оценка ккал (`workoutKcal`: нетто-MET 4 — та же модель, что в норме калорий, поэтому плановые тренировки не
+  считаются дважды; тренировка сверх плана недели помечается `beyondPlan`).
+- `apps/api/src/services/workouts.ts` + `routes/workouts.ts` — `/v1/workouts/*`: программа (авто-пересоздание при изменении анкеты,
+  если не было ручных замен; иначе `outdated`), безопасные замены, тренировка (старт с подстановкой рекомендаций, подходы, завершение
+  с атомарной фиксацией, отмена), история. Данные здоровья читаются только при согласии `health_data`; при отзыве программы удаляются.
+- Mini App: `screens/workouts/Workouts.tsx` (программа, замены, история), `ActiveWorkout.tsx` (подходы, таймер отдыха, итоги).
 
 ## Подсистемы, подготовленные к расширению
 

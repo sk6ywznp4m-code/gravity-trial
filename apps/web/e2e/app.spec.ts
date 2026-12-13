@@ -2,7 +2,7 @@ import { expect, openAsTelegramUser, test } from "./fixtures";
 
 const USER = { id: 424242, first_name: "Иван", language_code: "ru" };
 
-test.describe.serial("Fit AI — этапы 1–2", () => {
+test.describe.serial("Fit AI — этапы 1–3", () => {
   test("вход через Telegram, согласия, анкета и расчёт нормы", async ({ page }) => {
     await openAsTelegramUser(page, USER);
 
@@ -196,6 +196,48 @@ test.describe.serial("Fit AI — этапы 1–2", () => {
     await expect(page.getByTestId("coach-msg-user")).toContainText("Сколько белка");
   });
 
+  test("тренировки: программа, замена упражнения, подходы, завершение и итоги", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/workouts");
+    await expect(page.getByTestId("workouts-screen")).toBeVisible();
+    await expect(page.getByTestId("workout-next")).toContainText("Всё тело · A");
+    await expect(page.getByTestId("program-days")).toBeVisible();
+
+    // Замена: только безопасные альтернативы того же типа
+    const first = page.getByTestId("program-exercise").first();
+    const before = await first.innerText();
+    await page.getByTestId("swap-exercise").first().click();
+    await expect(page.getByTestId("swap-sheet")).toBeVisible();
+    const alt = page.getByTestId("alternative").first();
+    await expect(alt.or(page.getByText("Подходящих замен нет."))).toBeVisible();
+    if (await alt.count()) {
+      await alt.click();
+      await expect(page.getByText("Упражнение заменено")).toBeVisible();
+      await expect(first).not.toHaveText(before);
+    } else await page.keyboard.press("Escape");
+
+    // Активная тренировка: подход → таймер отдыха → завершение
+    await page.getByTestId("start-workout").click();
+    await expect(page.getByTestId("active-workout")).toBeVisible();
+    await page.getByTestId("set-done").first().click();
+    await expect(page.getByTestId("set-done").first()).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("rest-timer")).toBeVisible();
+    // После перезагрузки тренировка продолжается с теми же подходами
+    await page.reload();
+    await expect(page.getByTestId("active-workout")).toBeVisible();
+    await expect(page.getByTestId("set-done").first()).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByTestId("finish-workout").click();
+    await page.getByTestId("finish-confirm").click();
+    await expect(page.getByTestId("workout-summary")).toContainText("Тренировка завершена");
+    await expect(page.getByTestId("summary-kcal")).toContainText("уже учтены в норме");
+    await page.getByTestId("summary-done").click();
+
+    await expect(page.getByTestId("workout-history")).toContainText("Всё тело · A");
+    await expect(page.getByTestId("workout-next")).toContainText("Всё тело · B");
+    await page.getByTestId("tab-home").click();
+    await expect(page.getByTestId("home-workout-week")).toContainText("1");
+  });
+
   test("подделанная initData отклоняется", async ({ page }) => {
     await page.route("https://telegram.org/**", (r) => r.fulfill({ body: "", contentType: "text/javascript" }));
     await page.addInitScript(() => {
@@ -225,6 +267,8 @@ test.describe.serial("Fit AI — этапы 1–2", () => {
     await expect(page.getByTestId("greeting")).toContainText("Алексей");
     await expect(page.getByTestId("metric-fatmass")).toContainText("Расчёт");
     await page.getByTestId("tab-workouts").click();
-    await expect(page.getByTestId("workouts-screen")).toContainText("Дискомфорт в пояснице");
+    // Демо-профиль с дискомфортом в пояснице: осевая нагрузка не назначается
+    await expect(page.getByTestId("excluded-list")).toContainText("Становая тяга — поясница");
+    await expect(page.getByTestId("program-days")).not.toContainText("Становая тяга");
   });
 });

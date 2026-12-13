@@ -16,7 +16,7 @@ const ru: Record<string, (p: Params) => string> = {
   noWebApp: () => "Mini App ещё не опубликовано (WEB_APP_URL не задан или не https). Обратитесь к администратору.",
   app: () => "Открыть приложение:",
   food: () => "Пришлите фото еды или голосовое сообщение («200 г гречки и куриная грудка») — я распознаю и подготовлю запись. Дневник питания — в приложении:",
-  workout: () => "Тренировочный модуль (программы, активная тренировка, таймер отдыха) — в разработке, этап 3.",
+  workout: () => "🏋️ Ваша программа тренировок — в приложении: подобрана по анкете с учётом оборудования и ограничений. Там же — тренировка с таймером отдыха, рекорды и история.",
   coach: () => "ИИ-тренер — в приложении: спросите про питание, тренировки или восстановление.",
   settings: () => "Настройки профиля, нормы и уведомлений — в приложении:",
   help: () =>
@@ -76,7 +76,7 @@ const en: Record<string, (p: Params) => string> = {
   noWebApp: () => "The Mini App is not published yet (WEB_APP_URL is empty or not https).",
   app: () => "Open the app:",
   food: () => "Send a food photo or a voice message (“200 g buckwheat and chicken breast”) — I'll recognize it and prepare an entry. The food diary is in the app:",
-  workout: () => "The workout module is in development (stage 3).",
+  workout: () => "🏋️ Your training program is in the app: built from your profile, equipment and limitations. Log workouts with a rest timer, records and history.",
   coach: () => "The AI coach is in the app: ask about nutrition, training or recovery.",
   settings: () => "Profile, targets and notifications settings are in the app:",
   help: () =>

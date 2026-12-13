@@ -6,3 +6,6 @@ export * from "./body.js";
 export * from "./schemas.js";
 export * from "./api-types.js";
 export * from "./ai.js";
+export * from "./exercises.js";
+export * from "./training.js";
+export * from "./workouts.js";
