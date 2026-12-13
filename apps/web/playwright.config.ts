@@ -31,6 +31,7 @@ export default defineConfig({
         DEV_AUTH_ENABLED: "true",
         JWT_SECRET: "e2e-secret-e2e-secret-e2e-secret-123456",
         RATE_LIMIT_PER_MINUTE: "10000",
+        AUTH_RATE_LIMIT_PER_MINUTE: "1000",
         REDIS_URL: "",
         LOG_LEVEL: "warn",
       },

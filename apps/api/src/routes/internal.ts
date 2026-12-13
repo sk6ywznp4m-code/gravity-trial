@@ -1,7 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { recognizePhotoSchema, recognizeVoiceSchema } from "@form/shared";
 import { AppError } from "../lib/errors.js";
+import { recordUsage, requireAi } from "../services/ai-usage.js";
+import { createRecognition, transcribeAndRecognize } from "../services/recognition.js";
+import { AI_MEDIA_BODY_LIMIT } from "./ai.js";
 import { getHome } from "../services/home.js";
 import { findUserByTelegramId, upsertTelegramUser } from "../services/users.js";
 
@@ -52,6 +56,51 @@ export const internalRoutes: FastifyPluginAsyncZod = async (app) => {
         weight: home.metrics.weight,
         onboardingCompleted: Boolean(await app.db.userProfile.findFirst({ where: { userId: user.id, onboardingCompletedAt: { not: null } } })),
       };
+    },
+  );
+
+  /**
+   * Фото или голос, присланные боту: бот скачивает файл у Telegram и передаёт сюда.
+   * Создаётся только черновик — подтверждение пользователь делает в Mini App.
+   */
+  app.post(
+    "/internal/bot/recognitions",
+    {
+      bodyLimit: AI_MEDIA_BODY_LIMIT,
+      schema: {
+        hide: true,
+        body: z.object({
+          telegramId: z.number().int().positive(),
+          photo: recognizePhotoSchema.optional(),
+          voice: recognizeVoiceSchema.optional(),
+        }),
+      },
+    },
+    async (req) => {
+      const { telegramId, photo, voice } = req.body;
+      if (!photo === !voice) throw new AppError(400, "bad_request", "Нужно либо фото, либо голос");
+      const user = await findUserByTelegramId(app.db, telegramId);
+      if (!user) throw new AppError(404, "user_not_found", "Пользователь не найден");
+      const locale = user.languageCode?.startsWith("en") ? "en" : "ru";
+      if (photo) {
+        const ai = await requireAi(app.db, app.config, app.ai, user.id, "recognition");
+        const { recognition, usage } = await createRecognition(app.db, ai, user.id, {
+          kind: "photo",
+          text: photo.hint ?? null,
+          imageDataUrl: photo.image,
+          locale,
+        });
+        await recordUsage(app.db, user.id, "recognition", ai.name, usage);
+        return { recognition };
+      }
+      const ai = await requireAi(app.db, app.config, app.ai, user.id, "transcription");
+      await requireAi(app.db, app.config, app.ai, user.id, "recognition");
+      const recognition = await transcribeAndRecognize(app.db, ai, user.id, {
+        audio: Buffer.from(voice!.audio, "base64"),
+        mimeType: voice!.mimeType,
+        locale,
+      });
+      return { recognition };
     },
   );
 };

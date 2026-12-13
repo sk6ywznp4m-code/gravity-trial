@@ -1,3 +1,5 @@
+import type { RecognitionDto } from "@form/shared";
+
 /** Клиент внутреннего API. Бот не ходит в БД напрямую — единый backend для всех клиентов. */
 export interface TgUserPayload {
   id: number;
@@ -17,17 +19,25 @@ export interface BotSummary {
   weight: { value: number | null; change: number | null; date: string | null };
 }
 
+export type RecognizeMedia =
+  | { photo: { image: string; hint?: string | null } }
+  | { voice: { audio: string; mimeType: string } };
+
+/** Результат распознавания: черновик или код ошибки API (ai_consent_required, ai_limit_reached…). */
+export type RecognizeResult = { ok: true; recognition: RecognitionDto } | { ok: false; code: string };
+
 export interface FormApi {
   registerUser(user: TgUserPayload): Promise<{ id: string }>;
   summary(telegramId: number): Promise<BotSummary | null>;
+  recognize(telegramId: number, media: RecognizeMedia): Promise<RecognizeResult>;
 }
 
 export function createApiClient(baseUrl: string, token: string): FormApi {
-  const call = async <T>(path: string, init?: RequestInit): Promise<{ status: number; body: T | null }> => {
+  const call = async <T>(path: string, init?: RequestInit, timeoutMs = 10_000): Promise<{ status: number; body: T | null }> => {
     const res = await fetch(new URL(path, baseUrl), {
       ...init,
       headers: { "content-type": "application/json", "x-internal-token": token, ...(init?.headers ?? {}) },
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const body = res.status === 204 ? null : ((await res.json().catch(() => null)) as T | null);
     return { status: res.status, body };
@@ -43,6 +53,16 @@ export function createApiClient(baseUrl: string, token: string): FormApi {
       if (r.status === 404) return null;
       if (r.status !== 200 || !r.body) throw new Error(`summary failed: ${r.status}`);
       return r.body;
+    },
+    async recognize(telegramId, media) {
+      // ИИ может отвечать дольше обычного запроса (голос = расшифровка + разбор).
+      const r = await call<{ recognition?: RecognitionDto; error?: { code?: string } }>(
+        "/v1/internal/bot/recognitions",
+        { method: "POST", body: JSON.stringify({ telegramId, ...media }) },
+        110_000,
+      );
+      if (r.status === 200 && r.body?.recognition) return { ok: true, recognition: r.body.recognition };
+      return { ok: false, code: r.body?.error?.code ?? `http_${r.status}` };
     },
   };
 }

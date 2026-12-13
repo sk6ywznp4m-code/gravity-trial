@@ -1,5 +1,5 @@
 import { Bot, InlineKeyboard, type Context } from "grammy";
-import type { FormApi } from "./api-client.js";
+import type { FormApi, RecognizeMedia } from "./api-client.js";
 import type { DedupStore } from "./dedup.js";
 import { t, type BotLocale } from "./texts.js";
 
@@ -9,6 +9,20 @@ export interface CreateBotOptions {
   api: FormApi;
   dedup: DedupStore;
   botInfo?: NonNullable<ConstructorParameters<typeof Bot>[1]>["botInfo"];
+  /** Скачивание файла из Telegram (подменяется в тестах). */
+  downloadFile?: (fileId: string) => Promise<Buffer>;
+}
+
+/** Ограничения на файлы: фото до 5 МБ, голос до 2 минут. */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_VOICE_SECONDS = 120;
+
+type PhotoSize = { file_id: string; width: number; height: number; file_size?: number };
+
+/** Фото достаточного для распознавания размера: самое большое со стороной до 1600 px. */
+export function pickPhoto(sizes: PhotoSize[]): PhotoSize | undefined {
+  const sorted = [...sizes].sort((a, b) => a.width * a.height - b.width * b.height);
+  return [...sorted].reverse().find((p) => Math.max(p.width, p.height) <= 1600) ?? sorted[0];
 }
 
 export const COMMANDS = ["start", "app", "food", "workout", "progress", "coach", "settings", "help"] as const;
@@ -24,6 +38,15 @@ function appKeyboard(webAppUrl: string, label: string, route = ""): InlineKeyboa
 
 export function createBot(opts: CreateBotOptions): Bot {
   const bot = new Bot(opts.token, opts.botInfo ? { botInfo: opts.botInfo } : undefined);
+  const download =
+    opts.downloadFile ??
+    (async (fileId: string) => {
+      const file = await bot.api.getFile(fileId);
+      if (!file.file_path) throw new Error("no file_path");
+      const res = await fetch(`https://api.telegram.org/file/bot${opts.token}/${file.file_path}`, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`download failed: ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    });
 
   // 1. Защита от повторной обработки одного и того же update.
   bot.use(async (ctx, next) => {
@@ -83,9 +106,49 @@ export function createBot(opts: CreateBotOptions): Bot {
     await ctx.reply(t(l, "progress", { s }), { parse_mode: "HTML", reply_markup: open(ctx, "progress") });
   });
 
-  // Фото: назначение изображения уточняется. Фото тела — только в приватном сценарии приложения.
+  /** Ссылка на черновик в Mini App: пользователь проверяет граммы и сохраняет. */
+  const reviewKeyboard = (ctx: Context, id: string) => {
+    if (!opts.webAppUrl.startsWith("https://")) return undefined;
+    const base = opts.webAppUrl.replace(/\/$/, "");
+    return new InlineKeyboard().webApp(t(locale(ctx), "reviewButton"), `${base}/?recognition=${id}#/nutrition`);
+  };
+
+  /** Отправляет фото/голос в API и отвечает черновиком. Содержимое файлов не логируется и не хранится. */
+  const recognizeAndReply = async (ctx: Context, fileId: string, toMedia: (b: Buffer) => RecognizeMedia) => {
+    const l = locale(ctx);
+    if (!ctx.from) return;
+    let result: Awaited<ReturnType<FormApi["recognize"]>>;
+    try {
+      result = await opts.api.recognize(ctx.from.id, toMedia(await download(fileId)));
+    } catch (err) {
+      console.error("recognize failed:", err instanceof Error ? err.message : String(err));
+      await ctx.reply(t(l, "aiFailed"), { reply_markup: open(ctx, "nutrition") });
+      return;
+    }
+    if (result.ok) {
+      await ctx.reply(t(l, "recognized", { r: result.recognition }), {
+        reply_markup: result.recognition.items.length ? reviewKeyboard(ctx, result.recognition.id) : open(ctx, "nutrition"),
+      });
+      return;
+    }
+    const key =
+      result.code === "ai_consent_required"
+        ? "aiConsentNeeded"
+        : result.code === "ai_not_configured"
+          ? "aiNotConfigured"
+          : result.code === "ai_limit_reached"
+            ? "aiLimit"
+            : result.code === "user_not_found"
+              ? "needStart"
+              : "aiFailed";
+    if (key === "aiFailed") console.error("recognize error code:", result.code);
+    await ctx.reply(t(l, key), { reply_markup: key === "aiLimit" || key === "needStart" ? undefined : open(ctx, "nutrition") });
+  };
+
+  // Фото: сначала уточняем назначение — фото тела никогда не отправляются в ИИ.
   bot.on("message:photo", (ctx) =>
     ctx.reply(t(locale(ctx), "photoPurpose"), {
+      reply_parameters: { message_id: ctx.message.message_id, allow_sending_without_reply: true },
       reply_markup: new InlineKeyboard()
         .text(t(locale(ctx), "photoFood"), "photo:food")
         .row()
@@ -96,12 +159,42 @@ export function createBot(opts: CreateBotOptions): Bot {
   );
   bot.callbackQuery(/^photo:(food|body|other)$/, async (ctx) => {
     const kind = ctx.match[1] as "food" | "body" | "other";
+    const l = locale(ctx);
     await ctx.answerCallbackQuery();
-    const key = kind === "food" ? "photoFoodSoon" : kind === "body" ? "photoBodyPrivate" : "photoOtherReply";
-    await ctx.editMessageText(t(locale(ctx), key), { reply_markup: kind === "other" ? undefined : open(ctx, kind === "food" ? "nutrition" : "progress") });
+    if (kind !== "food") {
+      const key = kind === "body" ? "photoBodyPrivate" : "photoOtherReply";
+      await ctx.editMessageText(t(l, key), { reply_markup: kind === "body" ? open(ctx, "progress") : undefined });
+      return;
+    }
+    const original = (ctx.callbackQuery.message as { reply_to_message?: { photo?: PhotoSize[]; caption?: string } } | undefined)?.reply_to_message;
+    const photo = original?.photo ? pickPhoto(original.photo) : undefined;
+    if (!photo) {
+      await ctx.editMessageText(t(l, "aiFailed"), { reply_markup: open(ctx, "nutrition") });
+      return;
+    }
+    if ((photo.file_size ?? 0) > MAX_FILE_BYTES) {
+      await ctx.editMessageText(t(l, "fileTooBig"));
+      return;
+    }
+    await ctx.editMessageText(t(l, "recognizing"));
+    await recognizeAndReply(ctx, photo.file_id, (b) => ({
+      photo: { image: `data:image/jpeg;base64,${b.toString("base64")}`, hint: original?.caption?.slice(0, 300) || null },
+    }));
   });
 
-  bot.on(["message:voice", "message:audio"], (ctx) => ctx.reply(t(locale(ctx), "voiceSoon"), { reply_markup: open(ctx, "nutrition") }));
+  bot.on(["message:voice", "message:audio"], async (ctx) => {
+    const l = locale(ctx);
+    const media = ctx.message.voice ?? ctx.message.audio;
+    if (!media) return;
+    if ((media.file_size ?? 0) > MAX_FILE_BYTES || media.duration > MAX_VOICE_SECONDS) {
+      await ctx.reply(t(l, "fileTooBig"));
+      return;
+    }
+    const mimeType = media.mime_type ?? "audio/ogg";
+    await ctx.reply(t(l, "recognizing"));
+    await recognizeAndReply(ctx, media.file_id, (b) => ({ voice: { audio: b.toString("base64"), mimeType } }));
+  });
+
   bot.on("message:text", (ctx) => ctx.reply(t(locale(ctx), "textFallback"), { reply_markup: open(ctx) }));
 
   bot.catch((err) => {

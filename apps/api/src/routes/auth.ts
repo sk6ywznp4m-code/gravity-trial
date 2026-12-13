@@ -21,7 +21,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         security: [],
         body: z.object({ initData: z.string().min(1).max(8192) }),
       },
-      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: app.config.AUTH_RATE_LIMIT_PER_MINUTE, timeWindow: "1 minute" } },
     },
     async (req) => {
       let validated;

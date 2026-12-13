@@ -48,7 +48,7 @@ export function itemToDto(i: ItemRow, mealType: MealType, tz: string): MealItemD
   };
 }
 
-async function ensureMeal(tx: Tx, userId: string, date: string, type: MealType) {
+export async function ensureMeal(tx: Tx, userId: string, date: string, type: MealType) {
   return tx.meal.upsert({
     where: { userId_localDate_type: { userId, localDate: toDbDate(date), type } },
     create: { userId, localDate: toDbDate(date), type },

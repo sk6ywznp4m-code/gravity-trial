@@ -1,4 +1,4 @@
-import { Dumbbell, ShieldCheck, Sparkles } from "lucide-react";
+import { Dumbbell, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Screen } from "../components/Shell";
 import { Badge, Card } from "../components/ui";
@@ -44,32 +44,6 @@ export function WorkoutsScreen() {
           )}
         </Card>
       )}
-    </Screen>
-  );
-}
-
-/** ИИ-тренер — этап 2. */
-export function CoachScreen() {
-  const { t } = useTranslation();
-  return (
-    <Screen testId="coach-screen">
-      <PageHeader title={t("coach.title")} />
-      <Card className="flex flex-col items-center py-8 text-center">
-        <div className="grid size-16 place-items-center rounded-3xl bg-accent/15">
-          <Sparkles className="size-7 text-accent" />
-        </div>
-        <Badge>{t("common.stage", { n: 2 })}</Badge>
-        <p className="mt-3 max-w-sm text-[14px] text-ink-2">{t("coach.lead")}</p>
-      </Card>
-      <div className="mt-5 px-1 text-[13px] font-semibold text-ink-3">{t("coach.examples")}</div>
-      <div className="mt-2 space-y-2">
-        {(["q1", "q2", "q3"] as const).map((q) => (
-          <div key={q} className="rounded-2xl rounded-bl-md bg-card px-4 py-3 text-[14px] text-ink-2">
-            {t(`coach.${q}`)}
-          </div>
-        ))}
-      </div>
-      <p className="mt-4 px-1 text-[12px] text-ink-3">{t("coach.disclaimer")}</p>
     </Screen>
   );
 }

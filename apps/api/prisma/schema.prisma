@@ -64,6 +64,9 @@ model User {
   meals            Meal[]
   mealItems        MealItem[]
   activityDays     ActivityDay[]
+  recognitions     FoodRecognition[]
+  aiMessages       AiMessage[]
+  aiUsage          AiUsage[]
   idempotencyKeys  IdempotencyKey[]
   auditLogs        AuditLog[]
 
@@ -225,6 +228,7 @@ enum ConsentType {
   body_photos
   voice_retention
   age_confirmation
+  ai_processing
 }
 
 /// Журнал согласий: каждая выдача/отзыв — новая строка (история сохраняется).
@@ -479,4 +483,86 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+// ───────────── Этап 2: ИИ ─────────────
+
+enum RecognitionKind {
+  photo
+  text
+  voice
+}
+
+enum RecognitionStatus {
+  pending
+  confirmed
+  discarded
+}
+
+/// Черновик распознавания еды. Фото НЕ хранится — только результат. Записи в дневник
+/// создаются лишь после подтверждения пользователем.
+model FoodRecognition {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  kind        RecognitionKind
+  status      RecognitionStatus @default(pending)
+  /// Текст запроса или расшифровка голоса.
+  inputText   String?           @map("input_text")
+  note        String?
+  /// Позиции (RecognitionItemDto без пересчитанных значений) — снимок на момент распознавания.
+  items       Json
+  provider    String
+  model       String?
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt  DateTime?         @map("resolved_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("food_recognitions")
+}
+
+enum AiRole {
+  user
+  assistant
+}
+
+/// Переписка с ИИ-тренером (одна лента на пользователя).
+model AiMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      AiRole
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("ai_messages")
+}
+
+enum AiUsageKind {
+  coach
+  recognition
+  transcription
+}
+
+/// Учёт обращений к ИИ: дневные лимиты и контроль расходов.
+model AiUsage {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  kind         AiUsageKind
+  provider     String
+  model        String?
+  inputTokens  Int         @default(0) @map("input_tokens")
+  outputTokens Int         @default(0) @map("output_tokens")
+  /// Секунды аудио для расшифровки.
+  audioSeconds Float?      @map("audio_seconds")
+  localDate    DateTime    @map("local_date") @db.Date
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, localDate, kind])
+  @@map("ai_usage")
 }

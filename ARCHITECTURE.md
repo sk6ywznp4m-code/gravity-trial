@@ -100,7 +100,8 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 
 | Этап | Таблицы |
 |---|---|
-| 2. ИИ и фото | `ai_conversations`, `ai_messages` (роль, токены, модель, стоимость), `ai_usage_limits`, `food_recognitions` (фото-ключ, кандидаты, уверенность, подтверждение пользователем), `voice_transcripts`, `food_sources` (USDA/OFF кэш с датой обновления), `recipes`, `recipe_items`, `water_logs` |
+| 2. ИИ (сделано) | `food_recognitions` (черновик: позиции, совпадение со справочником, снимок ценности на 100 г, статус pending/confirmed/discarded), `ai_messages` (история тренера), `ai_usage` (модель, токены, секунды аудио, `local_date` — лимиты и стоимость) |
+| 2+. Позже | `food_sources` (USDA/OFF кэш с датой обновления), `recipes`, `recipe_items`, `water_logs` |
 | 3. Тренировки | `exercises` (группы мышц, оборудование, нагрузка на поясницу, противопоказания), `exercise_media`, `workout_programs`, `program_weeks`, `workout_templates`, `workout_sessions`, `session_sets` (вес, повторы, RPE), `personal_records`, `reminders` (тип, локальное время, тихие часы), `notification_deliveries` (канал: telegram/apns/fcm, статус) |
 | 4. Геймификация | `achievements`, `user_achievements`, `challenges`, `challenge_participants`, `journey_events` |
 | 5. Монетизация и админка | `subscriptions`, `payments` (провайдер, внешний ID, статус, идемпотентность webhook), `plans`, `promo_codes`, `admin_users`, `content_moderation`, `feature_flags` |
@@ -111,9 +112,12 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 ## Подсистемы, подготовленные к расширению
 
 - **Уведомления:** воркер + BullMQ; планировщик с `jobId = userId:type:localDate` для защиты от дублей. Каналы: Telegram (этап 3), APNs/FCM (мобильные приложения).
-- **Хранилище файлов:** поле `photo_key` в записях; адаптер S3-совместимого хранилища (этап 2).
+- **Хранилище файлов:** фото еды не хранятся; для фото прогресса тела (этап 4) — адаптер S3-совместимого хранилища.
 - **Внешние базы продуктов:** `food_products.source` / `external_key` / `is_verified` — готовы к USDA и Open Food Facts.
-- **ИИ:** интерфейс провайдера + тестовый адаптер; квоты и учёт стоимости по пользователю (этап 2).
+- **ИИ (этап 2):** интерфейс `AiProvider` (`apps/api/src/lib/ai`) — `parseFood`, `chat`, `transcribe`; адаптеры OpenAI (fetch, строгий
+  JSON Schema) и DEV (без сети, только вне production). Сервисы `recognition.ts` (сопоставление со справочником, черновик, подтверждение
+  в транзакции), `coach.ts` (контекст и правила безопасности), `ai-usage.ts` (согласие, лимиты, учёт). Бот шлёт фото/голос во внутренний
+  `POST /v1/internal/bot/recognitions` и даёт ссылку `?recognition=<id>#/nutrition` на проверку в Mini App.
 
 ## Тестирование
 
@@ -121,5 +125,6 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 |---|---|---|
 | Модульные | `packages/shared/test` | Формулы, порции, даты/DST, тренды, серии, XP |
 | Интеграционные | `apps/api/test` | Реальный Fastify + тестовая PostgreSQL: вход, анкета, дневник, изоляция, согласия, экспорт/удаление, раздача Mini App |
-| Бот | `apps/bot/test` | Команды, фото, дедупликация (без сети) |
+| ИИ | `apps/api/test/ai*.test.ts` | Распознавание (тестовый ИИ), подтверждение и повтор (409), согласия, лимиты, тренер и контекст здоровья, адаптер OpenAI с подменой fetch |
+| Бот | `apps/bot/test` | Команды, фото еды/тела, голос, ошибки ИИ, дедупликация (без сети) |
 | E2E | `apps/web/e2e` | Playwright, iPhone 13: онбординг, дневник, свой продукт, замеры, ручные цели, тема, подделка initData, DEV-режим |

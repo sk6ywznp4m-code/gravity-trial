@@ -15,6 +15,10 @@ import type {
   ProfileDto,
   RepeatMealInput,
   CustomFoodInput,
+  AiStatusDto,
+  CoachMessageDto,
+  RecognitionConfirmInput,
+  RecognitionDto,
 } from "@form/shared";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, newIdempotencyKey } from "./api";
@@ -38,6 +42,9 @@ export const keys = {
   preview: ["target-preview"] as const,
   measurements: ["measurements"] as const,
   foods: (kind: string, q = "") => ["foods", kind, q] as const,
+  aiStatus: ["ai-status"] as const,
+  recognition: (id: string) => ["recognition", id] as const,
+  coach: ["coach"] as const,
 };
 
 /** Любое изменение дневника пересчитывает всё связанное: день, главную, статистику, недавние. */
@@ -169,5 +176,72 @@ export function useRecalculateTargets() {
   return useMutation({
     mutationFn: () => api<{ target: NutritionTargetDto }>("/nutrition/targets/recalculate", { method: "POST" }),
     onSuccess: inv,
+  });
+}
+
+// ───── ИИ: распознавание еды и тренер ─────
+
+export const useAiStatus = () => useQuery({ queryKey: keys.aiStatus, queryFn: () => api<AiStatusDto>("/ai/status") });
+
+export type RecognizeInput =
+  | { kind: "text"; text: string }
+  | { kind: "photo"; image: string; hint?: string | null }
+  | { kind: "voice"; audio: string; mimeType: string };
+
+/** Создаёт черновик распознавания. В дневник ничего не пишется до подтверждения. */
+export function useRecognize() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RecognizeInput) => {
+      const { kind, ...body } = input;
+      return api<{ recognition: RecognitionDto }>(`/recognitions/${kind}`, { method: "POST", body });
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: keys.aiStatus }),
+  });
+}
+
+export const useRecognition = (id: string | null) =>
+  useQuery({
+    queryKey: keys.recognition(id ?? ""),
+    queryFn: () => api<{ recognition: RecognitionDto }>(`/recognitions/${id}`),
+    enabled: Boolean(id),
+  });
+
+export function useConfirmRecognition() {
+  const inv = useInvalidateNutrition();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; input: RecognitionConfirmInput }) =>
+      api<{ items: MealItemDto[] }>(`/recognitions/${v.id}/confirm`, { method: "POST", body: v.input }),
+    onSuccess: (_d, v) => {
+      inv();
+      void qc.invalidateQueries({ queryKey: keys.recognition(v.id) });
+    },
+  });
+}
+
+export function useDiscardRecognition() {
+  return useMutation({ mutationFn: (id: string) => api<void>(`/recognitions/${id}/discard`, { method: "POST" }) });
+}
+
+export const useCoachMessages = (enabled = true) =>
+  useQuery({ queryKey: keys.coach, queryFn: () => api<{ messages: CoachMessageDto[] }>("/coach/messages"), enabled });
+
+export function useSendCoachMessage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => api<{ messages: CoachMessageDto[] }>("/coach/messages", { method: "POST", body: { text } }),
+    onSuccess: (d) => {
+      qc.setQueryData<{ messages: CoachMessageDto[] }>(keys.coach, (old) => ({ messages: [...(old?.messages ?? []), ...d.messages] }));
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: keys.aiStatus }),
+  });
+}
+
+export function useClearCoach() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/coach/messages", { method: "DELETE" }),
+    onSuccess: () => qc.setQueryData(keys.coach, { messages: [] }),
   });
 }

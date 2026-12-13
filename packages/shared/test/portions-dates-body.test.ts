@@ -170,3 +170,26 @@ describe("анкета", () => {
     expect(onboardingSchema.safeParse({ ...base, timeZone: "Mars/Olympus" }).success).toBe(false);
   });
 });
+
+import { aiFoodParseSchema, isPlausiblePer100, recognizePhotoSchema } from "../src/ai.js";
+
+describe("ИИ: проверки", () => {
+  it("правдоподобие оценки на 100 г", () => {
+    expect(isPlausiblePer100({ kcal: 110, proteinG: 23, fatG: 1.5, carbsG: 0 })).toBe(true); // курица
+    expect(isPlausiblePer100({ kcal: 900, proteinG: 0, fatG: 100, carbsG: 0 })).toBe(true); // масло
+    expect(isPlausiblePer100({ kcal: 500, proteinG: 5, fatG: 1, carbsG: 10 })).toBe(false); // калории не сходятся с БЖУ
+    expect(isPlausiblePer100({ kcal: 400, proteinG: 60, fatG: 10, carbsG: 40 })).toBe(false); // БЖУ > 100 г
+  });
+
+  it("ответ модели валидируется схемой", () => {
+    const ok = aiFoodParseSchema.safeParse({ items: [{ name: "гречка", grams: 200, gramsExplicit: true, weightState: "cooked" }] });
+    expect(ok.success).toBe(true);
+    expect(aiFoodParseSchema.safeParse({ items: [{ name: "", grams: -1 }] }).success).toBe(false);
+  });
+
+  it("фото принимается только как data URL изображения", () => {
+    expect(recognizePhotoSchema.safeParse({ image: "data:image/jpeg;base64,AAAA" }).success).toBe(true);
+    expect(recognizePhotoSchema.safeParse({ image: "data:text/html;base64,AAAA" }).success).toBe(false);
+    expect(recognizePhotoSchema.safeParse({ image: "https://example.com/a.jpg" }).success).toBe(false);
+  });
+});

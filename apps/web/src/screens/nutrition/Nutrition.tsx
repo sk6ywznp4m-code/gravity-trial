@@ -1,15 +1,18 @@
-import { MEAL_TYPES, addDays, type MealItemDto, type MealType } from "@form/shared";
+import { MEAL_TYPES, addDays, type MealItemDto, type MealType, type RecognitionDto } from "@form/shared";
 import { Camera, ChevronLeft, ChevronRight, Mic, Plus, Repeat, Type } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DevAiBadge, aiErrorText, useAiGate } from "../../components/ai";
 import { MacroBar, MacroLine } from "../../components/nutrition-viz";
 import { PageHeader, Screen } from "../../components/Shell";
-import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, Segmented, cx, useToast } from "../../components/ui";
+import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, Segmented, Spinner, cx, useToast } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { fmt, formatDate } from "../../lib/format";
-import { useDiary, useRepeatMeal, useStats } from "../../lib/queries";
+import { compressImage } from "../../lib/media";
+import { useDiary, useRecognition, useRecognize, useRepeatMeal, useStats } from "../../lib/queries";
 import { AddFoodSheet, EditItemSheet } from "./AddFood";
+import { RecognitionSheet, TextRecognizeSheet, VoiceSheet } from "./Recognize";
 
 /** Приём пищи по умолчанию — по текущему времени суток. */
 function mealByTime(): MealType {
@@ -18,6 +21,20 @@ function mealByTime(): MealType {
   if (h < 16) return "lunch";
   if (h < 21) return "dinner";
   return "snack";
+}
+
+/** Черновик из бота: Mini App открывается со ссылкой ?recognition=<id>. Параметр читается один раз и убирается. */
+function takeRecognitionParam(): string | null {
+  const fromSearch = new URLSearchParams(window.location.search).get("recognition");
+  const fromHash = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("recognition");
+  const id = fromSearch ?? fromHash;
+  if (id) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("recognition");
+    url.hash = url.hash.split("?")[0] ?? "";
+    window.history.replaceState(null, "", url.toString());
+  }
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
 function DateStrip({ date, today, onChange }: { date: string; today: string; onChange: (d: string) => void }) {
@@ -115,6 +132,34 @@ export function NutritionScreen({ today }: { today: string }) {
   const [addFor, setAddFor] = useState<MealType | null>(null);
   const [editing, setEditing] = useState<MealItemDto | null>(null);
   const repeat = useRepeatMeal();
+  const gate = useAiGate();
+  const recognize = useRecognize();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [textOpen, setTextOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [draft, setDraft] = useState<RecognitionDto | null>(null);
+  const [linkedId] = useState(takeRecognitionParam);
+  const linked = useRecognition(linkedId);
+  const photoBusy = recognize.isPending && recognize.variables?.kind === "photo";
+
+  useEffect(() => {
+    if (linked.data) setDraft(linked.data.recognition);
+    else if (linked.error) toast(aiErrorText(t, linked.error), "error");
+  }, [linked.data, linked.error, t, toast]);
+
+  const onPhoto = async (file: File | undefined) => {
+    if (photoInput.current) photoInput.current.value = "";
+    if (!file) return;
+    try {
+      const image = await compressImage(file).catch(() => {
+        throw new Error("bad_image");
+      });
+      const { recognition } = await recognize.mutateAsync({ kind: "photo", image });
+      setDraft(recognition);
+    } catch (e) {
+      toast(aiErrorText(t, e), "error");
+    }
+  };
 
   const repeatYesterday = async (meal: MealType) => {
     try {
@@ -130,15 +175,22 @@ export function NutritionScreen({ today }: { today: string }) {
       <PageHeader title={t("nutrition.title")} subtitle={date === today ? t("common.today") : formatDate(date, { weekday: "long", day: "numeric", month: "long" })} />
       <DateStrip date={date} today={today} onChange={setDate} />
 
-      {/* Быстрое добавление. Фото/голос/текст требуют ИИ — этап 2, кнопки честно отключены. */}
+      {/* Быстрое добавление: фото, голос и текст распознаёт ИИ, результат — черновик для проверки. */}
+      <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="photo-input" onChange={(e) => void onPhoto(e.target.files?.[0])} />
       <div className="mb-4 grid grid-cols-4 gap-2">
         {[
-          { icon: Camera, label: t("nutrition.quickPhoto") },
-          { icon: Mic, label: t("nutrition.quickVoice") },
-          { icon: Type, label: t("nutrition.quickText") },
-        ].map(({ icon: Icon, label }) => (
-          <button key={label} disabled title={t("nutrition.quickStageNote")} className="flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-card text-ink-3 opacity-60">
-            <Icon className="size-5" />
+          { icon: Camera, label: t("nutrition.quickPhoto"), id: "photo", onClick: () => gate.run(() => photoInput.current?.click()) },
+          { icon: Mic, label: t("nutrition.quickVoice"), id: "voice", onClick: () => gate.run(() => setVoiceOpen(true)) },
+          { icon: Type, label: t("nutrition.quickText"), id: "text", onClick: () => gate.run(() => setTextOpen(true)) },
+        ].map(({ icon: Icon, label, id, onClick }) => (
+          <button
+            key={id}
+            onClick={onClick}
+            disabled={photoBusy}
+            data-testid={`quick-${id}`}
+            className={cx("flex h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-card active:scale-95", gate.status?.enabled === false ? "text-ink-3 opacity-60" : "text-ink")}
+          >
+            {id === "photo" && photoBusy ? <Spinner className="size-5" /> : <Icon className="size-5" />}
             <span className="text-[11px]">{label}</span>
           </button>
         ))}
@@ -151,7 +203,12 @@ export function NutritionScreen({ today }: { today: string }) {
           <span className="text-[11px] font-semibold">{t("nutrition.add")}</span>
         </button>
       </div>
-      <p className="-mt-2 mb-4 px-1 text-[11px] text-ink-3">{t("nutrition.quickStageNote")}</p>
+      {gate.status?.enabled === false && <p className="-mt-2 mb-4 px-1 text-[11px] text-ink-3">{t("ai.notConfigured")}</p>}
+      {gate.status?.provider === "dev" && (
+        <p className="-mt-2 mb-4 flex items-center gap-2 px-1 text-[11px] text-ink-3">
+          <DevAiBadge /> {t("ai.devNote")}
+        </p>
+      )}
 
       {isLoading ? (
         <CenterSpinner />
@@ -245,6 +302,24 @@ export function NutritionScreen({ today }: { today: string }) {
 
       <AddFoodSheet open={addFor !== null} onClose={() => setAddFor(null)} date={date} mealType={addFor ?? "snack"} />
       <EditItemSheet item={editing} onClose={() => setEditing(null)} />
+      <TextRecognizeSheet
+        open={textOpen}
+        onClose={() => setTextOpen(false)}
+        onResult={(r) => {
+          setTextOpen(false);
+          setDraft(r);
+        }}
+      />
+      <VoiceSheet
+        open={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        onResult={(r) => {
+          setVoiceOpen(false);
+          setDraft(r);
+        }}
+      />
+      <RecognitionSheet recognition={draft} date={date} defaultMeal={mealByTime()} onClose={() => setDraft(null)} />
+      {gate.sheet}
     </Screen>
   );
 }

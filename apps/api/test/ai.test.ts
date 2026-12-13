@@ -1,0 +1,230 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { localDateInTz, type RecognitionDto } from "@form/shared";
+import { devProvider } from "../src/lib/ai/dev.js";
+import type { AiProvider } from "../src/lib/ai/index.js";
+import { ALL_CONSENTS, INTERNAL_TOKEN, ONBOARDING, auth, loginTelegram, onboard, setup, teardown, type TestCtx } from "./helpers.js";
+
+/** Тестовый поставщик: как DEV, но запоминает системный промпт тренера. */
+const seen: { system?: string } = {};
+const spyProvider: AiProvider = {
+  ...devProvider,
+  async chat(input) {
+    seen.system = input.system;
+    return devProvider.chat(input);
+  },
+};
+
+let ctx: TestCtx;
+let token: string;
+let noConsent: string;
+const today = () => localDateInTz(new Date(), "Europe/Moscow");
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==";
+
+const aiConsent = (t: string, granted = true) =>
+  ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [{ type: "ai_processing", granted, version: "2026-12" }] } });
+
+beforeAll(async () => {
+  ctx = await setup({ AI_DAILY_LIMIT_COACH: "3" }, { ai: spyProvider });
+  token = await loginTelegram(ctx.app, 2001);
+  noConsent = await loginTelegram(ctx.app, 2002);
+  await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(token), payload: { consents: [{ type: "health_data", granted: true, version: "2026-12" }] } });
+  await onboard(ctx.app, token, {
+    ...ONBOARDING,
+    healthFlags: ["lower_back_discomfort"],
+    injuriesNotes: "тянет поясницу",
+  });
+  await onboard(ctx.app, noConsent);
+  await aiConsent(token);
+});
+afterAll(async () => teardown(ctx));
+
+describe("ИИ: статус и согласие", () => {
+  it("статус показывает тестовый режим, согласие и лимиты", async () => {
+    const r = await ctx.app.inject({ method: "GET", url: "/v1/ai/status", headers: auth(token) });
+    expect(r.statusCode).toBe(200);
+    const s = r.json();
+    expect(s).toMatchObject({ enabled: true, provider: "dev", consentGiven: true });
+    expect(s.limits.coach).toEqual({ used: 0, limit: 3 });
+  });
+
+  it("без согласия на обработку ИИ — 403", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(noConsent), payload: { text: "яблоко" } });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error.code).toBe("ai_consent_required");
+  });
+});
+
+describe("распознавание еды", () => {
+  let rec: RecognitionDto;
+
+  it("текст → черновик, в дневник ничего не записано", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(token), payload: { text: "яблоко 200 г, банан" } });
+    expect(r.statusCode).toBe(200);
+    rec = r.json().recognition;
+    expect(rec.status).toBe("pending");
+    expect(rec.isDevStub).toBe(true);
+    expect(rec.items).toHaveLength(2);
+    const apple = rec.items[0]!;
+    expect(apple.match?.name).toBe("Яблоко");
+    expect(apple.grams).toBe(200);
+    expect(apple.isApproximate).toBe(false); // вес назван, продукт из справочника
+    expect(apple.nutrients?.kcal).toBe(104); // 52 ккал/100 г × 2 — посчитано кодом
+    expect(rec.items[1]!.isApproximate).toBe(true); // вес не назван
+    const day = await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(token) });
+    expect(day.json().items).toHaveLength(0);
+  });
+
+  it("сопоставление со справочником по корню слова не путает похожие продукты", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(token), payload: { text: "200 г гречки, грудку куриную 100 г" } });
+    const names = r.json().recognition.items.map((i: { match: { name: string } | null }) => i.match?.name);
+    expect(names[0]).toMatch(/^Гречка/);
+    expect(names[1]).toMatch(/^Куриная грудка/);
+  });
+
+  it("подтверждение с исправленными граммами пишет в дневник один раз", async () => {
+    const body = {
+      date: today(),
+      mealType: "breakfast",
+      items: [
+        { index: 0, include: true, grams: 150 },
+        { index: 1, include: false, grams: 120 },
+      ],
+    };
+    const r = await ctx.app.inject({ method: "POST", url: `/v1/recognitions/${rec.id}/confirm`, headers: auth(token), payload: body });
+    expect(r.statusCode).toBe(200);
+    const items = r.json().items;
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ name: "Яблоко", grams: 150, kcal: 78 });
+    const again = await ctx.app.inject({ method: "POST", url: `/v1/recognitions/${rec.id}/confirm`, headers: auth(token), payload: body });
+    expect(again.statusCode).toBe(409);
+    const day = await ctx.app.inject({ method: "GET", url: `/v1/meals/day?date=${today()}`, headers: auth(token) });
+    expect(day.json().items).toHaveLength(1);
+  });
+
+  it("фото → приблизительный черновик; фото не сохраняется", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/photo", headers: auth(token), payload: { image: PNG } });
+    expect(r.statusCode).toBe(200);
+    const p: RecognitionDto = r.json().recognition;
+    expect(p.kind).toBe("photo");
+    expect(p.items.length).toBeGreaterThan(0);
+    expect(p.items.every((i) => i.isApproximate)).toBe(true);
+    const row = await ctx.db.foodRecognition.findUniqueOrThrow({ where: { id: p.id } });
+    expect(JSON.stringify(row)).not.toContain("base64");
+  });
+
+  it("неверный формат фото — 400", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/photo", headers: auth(token), payload: { image: "data:text/html;base64,AAAA" } });
+    expect(r.statusCode).toBe(400);
+  });
+
+  it("голос → расшифровка → черновик", async () => {
+    const audio = Buffer.alloc(1000, 1).toString("base64");
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/voice", headers: auth(token), payload: { audio, mimeType: "audio/webm;codecs=opus" } });
+    expect(r.statusCode).toBe(200);
+    const v: RecognitionDto = r.json().recognition;
+    expect(v.kind).toBe("voice");
+    expect(v.inputText).toContain("гречки");
+    expect(v.items.every((i) => i.isApproximate)).toBe(true);
+  });
+
+  it("отмена черновика; чужой черновик недоступен", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(token), payload: { text: "банан" } });
+    const id = r.json().recognition.id;
+    const other = await ctx.app.inject({ method: "GET", url: `/v1/recognitions/${id}`, headers: auth(noConsent) });
+    expect(other.statusCode).toBe(404);
+    const d = await ctx.app.inject({ method: "POST", url: `/v1/recognitions/${id}/discard`, headers: auth(token) });
+    expect(d.statusCode).toBe(204);
+    const c = await ctx.app.inject({
+      method: "POST",
+      url: `/v1/recognitions/${id}/confirm`,
+      headers: auth(token),
+      payload: { date: today(), mealType: "lunch", items: [{ index: 0, include: true, grams: 100 }] },
+    });
+    expect(c.statusCode).toBe(409);
+  });
+});
+
+describe("ИИ-тренер", () => {
+  it("отвечает и сохраняет историю; контекст содержит норму и ограничения здоровья", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(token), payload: { text: "Что мне съесть на ужин?" } });
+    expect(r.statusCode).toBe(200);
+    const msgs = r.json().messages;
+    expect(msgs.map((m: { role: string }) => m.role)).toEqual(["user", "assistant"]);
+    expect(seen.system).toContain("Дневная норма (расчёт приложения)");
+    expect(seen.system).toContain("lower_back_discomfort");
+    expect(seen.system).toContain("Ты не врач");
+    const h = await ctx.app.inject({ method: "GET", url: "/v1/coach/messages", headers: auth(token) });
+    expect(h.json().messages).toHaveLength(2);
+  });
+
+  it("без согласия health_data ограничения здоровья в ИИ не передаются", async () => {
+    await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(token), payload: { consents: [{ type: "health_data", granted: false, version: "2026-12" }] } });
+    await ctx.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(token), payload: { text: "План на неделю?" } });
+    expect(seen.system).not.toContain("lower_back_discomfort");
+    expect(seen.system).not.toContain("поясницу");
+  });
+
+  it("дневной лимит → 429", async () => {
+    const ok = await ctx.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(token), payload: { text: "третий" } });
+    expect(ok.statusCode).toBe(200);
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(token), payload: { text: "четвёртый" } });
+    expect(r.statusCode).toBe(429);
+    expect(r.json().error.code).toBe("ai_limit_reached");
+  });
+
+  it("очистка истории", async () => {
+    expect((await ctx.app.inject({ method: "DELETE", url: "/v1/coach/messages", headers: auth(token) })).statusCode).toBe(204);
+    const h = await ctx.app.inject({ method: "GET", url: "/v1/coach/messages", headers: auth(token) });
+    expect(h.json().messages).toHaveLength(0);
+  });
+
+  it("экспорт данных включает черновики и учёт ИИ", async () => {
+    const r = await ctx.app.inject({ method: "GET", url: "/v1/account/export", headers: auth(token) });
+    const u = r.json().user;
+    expect(u.recognitions.length).toBeGreaterThan(0);
+    expect(u.aiUsage.length).toBeGreaterThan(0);
+  });
+});
+
+describe("бот: фото и голос", () => {
+  it("фото от бота создаёт черновик", async () => {
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/internal/bot/recognitions",
+      headers: { "x-internal-token": INTERNAL_TOKEN },
+      payload: { telegramId: 2001, photo: { image: PNG } },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().recognition.kind).toBe("photo");
+  });
+
+  it("без согласия — понятный код ошибки для бота", async () => {
+    const r = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/internal/bot/recognitions",
+      headers: { "x-internal-token": INTERNAL_TOKEN },
+      payload: { telegramId: 2002, photo: { image: PNG } },
+    });
+    expect(r.statusCode).toBe(403);
+    expect(r.json().error.code).toBe("ai_consent_required");
+  });
+
+  it("без внутреннего токена — 404", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/internal/bot/recognitions", payload: { telegramId: 2001, photo: { image: PNG } } });
+    expect(r.statusCode).toBe(404);
+  });
+});
+
+describe("ИИ не подключён", () => {
+  it("в production без ключа — 503 ai_not_configured, статус enabled=false", async () => {
+    const off = await setup({ AI_PROVIDER: "none" });
+    const t = await loginTelegram(off.app, 2003);
+    await off.app.inject({ method: "POST", url: "/v1/consents", headers: auth(t), payload: { consents: [...ALL_CONSENTS, { type: "ai_processing", granted: true, version: "2026-12" }] } });
+    const s = await off.app.inject({ method: "GET", url: "/v1/ai/status", headers: auth(t) });
+    expect(s.json().enabled).toBe(false);
+    const r = await off.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(t), payload: { text: "привет" } });
+    expect(r.statusCode).toBe(503);
+    expect(r.json().error.code).toBe("ai_not_configured");
+    await teardown(off);
+  });
+});

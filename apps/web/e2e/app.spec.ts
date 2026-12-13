@@ -2,7 +2,7 @@ import { expect, openAsTelegramUser, test } from "./fixtures";
 
 const USER = { id: 424242, first_name: "Иван", language_code: "ru" };
 
-test.describe.serial("FORM AI — этап 1", () => {
+test.describe.serial("FORM AI — этапы 1–2", () => {
   test("вход через Telegram, согласия, анкета и расчёт нормы", async ({ page }) => {
     await openAsTelegramUser(page, USER);
 
@@ -115,6 +115,8 @@ test.describe.serial("FORM AI — этап 1", () => {
 
     await page.goto("/#/settings/targets");
     await expect(page.getByTestId("targets-screen")).toBeVisible();
+    // Ждём загрузки текущей нормы, иначе она может перезаписать ввод.
+    await expect(page.getByTestId("t-kcal")).toHaveValue(/\d{4}/);
     await page.getByTestId("t-kcal").fill("1300");
     await page.getByTestId("t-save").click();
     await expect(page.getByTestId("target-warning").first()).toBeVisible();
@@ -133,6 +135,63 @@ test.describe.serial("FORM AI — этап 1", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  });
+
+  test("ИИ: еда текстом → согласие → черновик → проверка граммов → дневник", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/nutrition");
+    const before = Number((await page.getByTestId("diary-total-kcal").innerText()).replace(/\s/g, ""));
+    await page.getByTestId("quick-text").click();
+    // Без согласия на обработку ИИ запрос не отправляется
+    await expect(page.getByTestId("ai-consent-sheet")).toBeVisible();
+    await page.getByTestId("ai-consent-agree").click();
+    await page.getByTestId("recognize-text-input").fill("яблоко 200 г");
+    await page.getByTestId("recognize-text-submit").click();
+    // Черновик: в дневник ещё ничего не записано
+    await expect(page.getByTestId("recognition-sheet")).toBeVisible();
+    await expect(page.getByTestId("recognition-item")).toHaveCount(1);
+    await expect(page.getByTestId("recognition-total")).toContainText("104");
+    await expect(page.getByTestId("diary-total-kcal")).toHaveText(String(before));
+    await page.getByTestId("recognition-grams-0").fill("100");
+    await expect(page.getByTestId("recognition-total")).toContainText("52");
+    await page.getByTestId("recognition-save").click();
+    await expect(page.getByTestId("recognition-sheet")).toBeHidden();
+    await expect(page.getByTestId("diary-total-kcal")).toHaveText(String(before + 52));
+  });
+
+  test("ИИ: фото еды → черновик (тестовый ИИ помечен)", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/nutrition");
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64");
+    await page.getByTestId("photo-input").setInputFiles({ name: "meal.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByTestId("recognition-sheet")).toBeVisible();
+    await expect(page.getByTestId("recognition-sheet")).toContainText("Тест");
+    await expect(page.getByTestId("recognition-item")).toHaveCount(2);
+  });
+
+  test("ИИ: черновик из бота открывается по ссылке", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/home");
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    const id = await page.evaluate(async () => {
+      const r = await fetch("/v1/recognitions/text", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${sessionStorage.getItem("form.token")}` },
+        body: JSON.stringify({ text: "банан" }),
+      });
+      return ((await r.json()) as { recognition: { id: string } }).recognition.id;
+    });
+    await page.goto(`/?recognition=${id}#/nutrition`);
+    await expect(page.getByTestId("recognition-sheet")).toBeVisible();
+    await expect(page.getByTestId("recognition-item")).toContainText("Банан");
+    expect(page.url()).not.toContain("recognition=");
+  });
+
+  test("ИИ-тренер: вопрос и ответ сохраняются", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/coach");
+    await expect(page.getByTestId("coach-screen")).toBeVisible();
+    await page.getByTestId("coach-input").fill("Сколько белка мне нужно?");
+    await page.getByTestId("coach-send").click();
+    await expect(page.getByTestId("coach-msg-assistant")).toContainText("[DEV]");
+    await page.reload();
+    await expect(page.getByTestId("coach-msg-user")).toContainText("Сколько белка");
   });
 
   test("подделанная initData отклоняется", async ({ page }) => {

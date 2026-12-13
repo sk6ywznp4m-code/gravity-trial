@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
+import { aiRoutes } from "./ai.js";
 import { authRoutes } from "./auth.js";
 import { internalRoutes } from "./internal.js";
 import { miscRoutes } from "./misc.js";
@@ -13,6 +14,7 @@ export const registerRoutes: FastifyPluginAsync = async (app) => {
   await app.register(authRoutes);
   await app.register(profileRoutes);
   await app.register(nutritionRoutes);
+  await app.register(aiRoutes);
   await app.register(miscRoutes);
   await app.register(internalRoutes);
 };

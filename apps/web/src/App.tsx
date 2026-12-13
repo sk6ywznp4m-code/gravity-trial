@@ -7,7 +7,8 @@ import { isTabRoute, useHashRoute } from "./lib/router";
 import { devAuthAvailable, useSession } from "./lib/session";
 import { HomeScreen } from "./screens/Home";
 import { Onboarding } from "./screens/onboarding/Onboarding";
-import { CoachScreen, WorkoutsScreen } from "./screens/Placeholders";
+import { CoachScreen } from "./screens/Coach";
+import { WorkoutsScreen } from "./screens/Placeholders";
 import { ProfileEditScreen, SettingsScreen, TargetsScreen } from "./screens/Settings";
 
 // Экраны с графиками (Recharts) грузятся по требованию — главная открывается быстрее.

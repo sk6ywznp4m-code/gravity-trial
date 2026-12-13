@@ -1,10 +1,13 @@
+import type { RecognitionDto } from "@form/shared";
 import type { BotSummary } from "./api-client.js";
 
 export type BotLocale = "ru" | "en";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-type Params = { name?: string; s?: BotSummary };
+type Params = { name?: string; s?: BotSummary; r?: RecognitionDto };
+
+const kcal = (v: number) => Math.round(v);
 
 const ru: Record<string, (p: Params) => string> = {
   openApp: () => "Открыть FORM AI",
@@ -12,9 +15,9 @@ const ru: Record<string, (p: Params) => string> = {
     `Привет, ${esc(p.name ?? "")}! 👋\n\n<b>FORM AI</b> — твой персональный фитнес-ассистент: питание, тренировки и прогресс в одном месте.\n\nОткрой приложение, чтобы пройти короткую анкету и получить свою норму калорий и БЖУ.\n\n<i>FORM AI — фитнес-помощник, а не замена врачу.</i>`,
   noWebApp: () => "Mini App ещё не опубликовано (WEB_APP_URL не задан или не https). Обратитесь к администратору.",
   app: () => "Открыть приложение:",
-  food: () => "Дневник питания — в приложении. Распознавание еды по фото и голосу появится на следующем этапе разработки.",
+  food: () => "Пришлите фото еды или голосовое сообщение («200 г гречки и куриная грудка») — я распознаю и подготовлю запись. Дневник питания — в приложении:",
   workout: () => "Тренировочный модуль (программы, активная тренировка, таймер отдыха) — в разработке, этап 3.",
-  coach: () => "ИИ-тренер появится на этапе 2. Пока в приложении доступны норма питания, дневник и замеры.",
+  coach: () => "ИИ-тренер — в приложении: спросите про питание, тренировки или восстановление.",
   settings: () => "Настройки профиля, нормы и уведомлений — в приложении:",
   help: () =>
     "<b>Команды</b>\n/start — регистрация и запуск\n/app — открыть приложение\n/food — питание\n/workout — тренировки\n/progress — мой прогресс\n/coach — ИИ-тренер\n/settings — настройки\n/help — помощь\n\nВопросы и обратная связь — ответьте на это сообщение.",
@@ -39,13 +42,29 @@ const ru: Record<string, (p: Params) => string> = {
   photoFood: () => "🍽 Еда",
   photoBody: () => "🧍 Фото прогресса тела",
   photoOther: () => "Другое",
-  photoFoodSoon: () =>
-    "Распознавание еды по фото появится на этапе 2. Фото не сохранено. Пока добавьте блюдо вручную в дневнике:",
+  recognizing: () => "Распознаю… это займёт несколько секунд.",
+  recognized: ({ r }) => {
+    if (!r) return "";
+    if (!r.items.length) return `Еду распознать не удалось${r.note ? `: ${r.note}` : "."} Добавьте блюдо в приложении:`;
+    const lines = [r.isDevStub ? "Черновик (тестовый режим, ИИ ненастоящий):" : "Черновик — проверьте граммы перед сохранением:"];
+    for (const i of r.items) {
+      lines.push(`• ${i.name} — ${i.grams} г${i.nutrients ? ` · ${i.isApproximate ? "≈" : ""}${kcal(i.nutrients.kcal)} ккал` : " · нет данных"}`);
+    }
+    lines.push(`Итого ≈ ${kcal(r.totals.kcal)} ккал · Б ${kcal(r.totals.proteinG)} / Ж ${kcal(r.totals.fatG)} / У ${kcal(r.totals.carbsG)} г`);
+    lines.push("", "В дневник ничего не записано, пока вы не подтвердите. Фото и аудио не сохраняются.");
+    return lines.join("\n");
+  },
+  reviewButton: () => "✅ Проверить и сохранить",
+  aiConsentNeeded: () => "Чтобы распознавать еду, разрешите обработку с помощью ИИ: откройте приложение и нажмите «Фото» в разделе «Питание».",
+  aiNotConfigured: () => "Распознавание еды пока не подключено. Добавьте блюдо вручную в приложении:",
+  aiLimit: () => "Дневной лимит распознаваний исчерпан. Он обновится завтра.",
+  aiFailed: () => "Не получилось распознать. Попробуйте ещё раз или добавьте блюдо вручную:",
+  needStart: () => "Сначала нажмите /start.",
+  fileTooBig: () => "Файл слишком большой. Пришлите фото поменьше или голосовое до 2 минут.",
   photoBodyPrivate: () =>
     "Фото прогресса загружаются только в приватном разделе приложения после отдельного согласия (этап 4). Это фото не сохранено.",
   photoOtherReply: () => "Понял. Фото не сохранено.",
-  voiceSoon: () => "Голосовой дневник появится на этапе 2. Голосовое сообщение не сохранено.",
-  textFallback: () => "Я пока понимаю команды — см. /help. Записать еду можно в приложении:",
+  textFallback: () => "Чтобы записать еду, пришлите фото или голосовое сообщение. Команды — /help. Приложение:",
 };
 
 const en: Record<string, (p: Params) => string> = {
@@ -55,9 +74,9 @@ const en: Record<string, (p: Params) => string> = {
     `Hi, ${esc(p.name ?? "")}! 👋\n\n<b>FORM AI</b> is your personal fitness assistant: nutrition, training and progress in one place.\n\nOpen the app to complete a short questionnaire and get your calorie and macro targets.\n\n<i>FORM AI is a fitness assistant, not a substitute for a doctor.</i>`,
   noWebApp: () => "The Mini App is not published yet (WEB_APP_URL is empty or not https).",
   app: () => "Open the app:",
-  food: () => "The food diary is in the app. Photo and voice food logging is coming in the next stage.",
+  food: () => "Send a food photo or a voice message (“200 g buckwheat and chicken breast”) — I'll recognize it and prepare an entry. The food diary is in the app:",
   workout: () => "The workout module is in development (stage 3).",
-  coach: () => "The AI coach is coming in stage 2.",
+  coach: () => "The AI coach is in the app: ask about nutrition, training or recovery.",
   settings: () => "Profile, targets and notifications settings are in the app:",
   help: () =>
     "<b>Commands</b>\n/start — sign up\n/app — open the app\n/food — nutrition\n/workout — workouts\n/progress — my progress\n/coach — AI coach\n/settings — settings\n/help — help",
@@ -66,11 +85,28 @@ const en: Record<string, (p: Params) => string> = {
   photoFood: () => "🍽 Food",
   photoBody: () => "🧍 Body progress photo",
   photoOther: () => "Other",
-  photoFoodSoon: () => "Food photo recognition is coming in stage 2. The photo was not saved. Add the meal manually for now:",
+  recognizing: () => "Recognizing… this takes a few seconds.",
+  recognized: ({ r }) => {
+    if (!r) return "";
+    if (!r.items.length) return `Could not recognize food${r.note ? `: ${r.note}` : "."} Add the meal in the app:`;
+    const lines = [r.isDevStub ? "Draft (test mode, AI is not real):" : "Draft — check the grams before saving:"];
+    for (const i of r.items) {
+      lines.push(`• ${i.name} — ${i.grams} g${i.nutrients ? ` · ${i.isApproximate ? "≈" : ""}${kcal(i.nutrients.kcal)} kcal` : " · no data"}`);
+    }
+    lines.push(`Total ≈ ${kcal(r.totals.kcal)} kcal · P ${kcal(r.totals.proteinG)} / F ${kcal(r.totals.fatG)} / C ${kcal(r.totals.carbsG)} g`);
+    lines.push("", "Nothing is logged until you confirm. Photos and audio are not stored.");
+    return lines.join("\n");
+  },
+  reviewButton: () => "✅ Review and save",
+  aiConsentNeeded: () => "To recognize food, allow AI processing: open the app and tap “Photo” in Nutrition.",
+  aiNotConfigured: () => "Food recognition is not connected yet. Add the meal manually in the app:",
+  aiLimit: () => "Daily recognition limit reached. It resets tomorrow.",
+  aiFailed: () => "Could not recognize it. Try again or add the meal manually:",
+  needStart: () => "Please press /start first.",
+  fileTooBig: () => "The file is too large. Send a smaller photo or a voice message under 2 minutes.",
   photoBodyPrivate: () => "Progress photos are uploaded only in the private section of the app after separate consent (stage 4). This photo was not saved.",
   photoOtherReply: () => "Got it. The photo was not saved.",
-  voiceSoon: () => "Voice logging is coming in stage 2. The voice message was not saved.",
-  textFallback: () => "I understand commands for now — see /help. Log food in the app:",
+  textFallback: () => "To log food, send a photo or a voice message. Commands — /help. The app:",
 };
 
 export function t(locale: BotLocale, key: string, params: Params = {}): string {

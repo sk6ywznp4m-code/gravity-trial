@@ -1,12 +1,13 @@
 import { THEMES, type MeDto, type PreferencesInput } from "@form/shared";
 import { ChevronLeft, ChevronRight, Download, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Screen } from "../components/Shell";
 import { Badge, Button, Card, CenterSpinner, IconButton, NumberInput, SectionTitle, Segmented, Sheet, TextInput, Toggle, useToast } from "../components/ui";
 import { api, ApiError, setToken } from "../lib/api";
 import { fmt } from "../lib/format";
-import { usePlanPreview, useProfile, useRecalculateTargets, useSetManualTargets, useTarget } from "../lib/queries";
+import { keys, usePlanPreview, useProfile, useRecalculateTargets, useSetManualTargets, useTarget } from "../lib/queries";
 import type { Route } from "../lib/router";
 import { useMe, useSession } from "../lib/session";
 import { bindBackButton } from "../lib/telegram";
@@ -47,6 +48,12 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
     } catch {
       toast(t("common.error"), "error");
     }
+  };
+
+  const qc = useQueryClient();
+  const setAiConsent = async (granted: boolean) => {
+    setMe(await api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "ai_processing", granted, version: CONSENT_VERSION }] } }));
+    void qc.invalidateQueries({ queryKey: keys.aiStatus });
   };
 
   const setHealthConsent = async (granted: boolean) => {
@@ -128,6 +135,7 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
 
       <SectionTitle>{t("settings.privacy")}</SectionTitle>
       <Card className="!py-1">
+        <Toggle testId="toggle-ai-consent" label={t("settings.aiConsent")} checked={Boolean(me.consents.ai_processing?.granted)} onChange={(v) => void setAiConsent(v)} />
         <Toggle label={t("settings.healthConsent")} checked={Boolean(me.consents.health_data?.granted)} onChange={(v) => void setHealthConsent(v)} />
         {me.consents.health_data?.granted && <p className="-mt-1 pb-2 text-[12px] text-ink-3">{t("settings.revokeHealth")}</p>}
         <Row label={<span className="flex items-center gap-2"><Download className="size-4" /> {t("settings.export")}</span>} onClick={() => void exportData()} testId="export-data" />

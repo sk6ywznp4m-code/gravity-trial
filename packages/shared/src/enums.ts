@@ -77,6 +77,7 @@ export const CONSENT_TYPES = [
   "body_photos", // фотографии тела
   "voice_retention", // хранение голосовых записей дольше обработки
   "age_confirmation", // подтверждение совершеннолетия
+  "ai_processing", // передача фото/текста/голоса поставщику ИИ для обработки
 ] as const;
 export type ConsentType = (typeof CONSENT_TYPES)[number];
 
@@ -101,3 +102,14 @@ export type Locale = (typeof LOCALES)[number];
 
 export const THEMES = ["dark", "light", "system"] as const;
 export type Theme = (typeof THEMES)[number];
+
+/** Способ ввода при распознавании еды. */
+export const RECOGNITION_KINDS = ["photo", "text", "voice"] as const;
+export type RecognitionKind = (typeof RECOGNITION_KINDS)[number];
+
+export const RECOGNITION_STATUSES = ["pending", "confirmed", "discarded"] as const;
+export type RecognitionStatus = (typeof RECOGNITION_STATUSES)[number];
+
+/** Виды обращений к ИИ — для дневных лимитов и учёта расходов. */
+export const AI_USAGE_KINDS = ["coach", "recognition", "transcription"] as const;
+export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];

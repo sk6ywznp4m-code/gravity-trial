@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createDb, type Db } from "../src/db.js";
+import type { AiProvider } from "../src/lib/ai/index.js";
 import { signInitDataForTest } from "../src/lib/telegram-auth.js";
 import { seedReferenceFoods } from "../src/services/reference-foods.js";
 
@@ -24,7 +25,7 @@ export interface TestCtx {
   db: Db;
 }
 
-export async function setup(overrides: Record<string, string> = {}): Promise<TestCtx> {
+export async function setup(overrides: Record<string, string> = {}, opts: { ai?: AiProvider | null } = {}): Promise<TestCtx> {
   const url = testDatabaseUrl();
   const config = loadConfig({
     NODE_ENV: "test",
@@ -40,7 +41,7 @@ export async function setup(overrides: Record<string, string> = {}): Promise<Tes
   const db = createDb(url);
   await resetDb(db);
   await seedReferenceFoods(db);
-  const app = await buildApp({ config, db, logger: false });
+  const app = await buildApp({ config, db, logger: false, ai: opts.ai });
   await app.ready();
   return { app, db };
 }
@@ -53,7 +54,7 @@ export async function teardown(ctx: TestCtx) {
 /** Очистка ТЕСТОВОЙ базы между наборами тестов. */
 export async function resetDb(db: Db) {
   await db.$executeRawUnsafe(
-    `TRUNCATE TABLE audit_logs, idempotency_keys, activity_days, meal_items, meals, favorite_foods, food_products,
+    `TRUNCATE TABLE ai_usage, ai_messages, food_recognitions, audit_logs, idempotency_keys, activity_days, meal_items, meals, favorite_foods, food_products,
      nutrition_targets, body_measurements, consents, health_constraints, user_preferences, user_goals, user_profiles,
      auth_identities, users RESTART IDENTITY CASCADE`,
   );
