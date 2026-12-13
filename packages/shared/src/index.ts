@@ -10,3 +10,4 @@ export * from "./exercises.js";
 export * from "./training.js";
 export * from "./workouts.js";
 export * from "./reminders.js";
+export * from "./goals.js";

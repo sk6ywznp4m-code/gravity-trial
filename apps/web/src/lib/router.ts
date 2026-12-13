@@ -13,9 +13,11 @@ export type Route =
   | "settings"
   | "settings/profile"
   | "settings/targets"
-  | "settings/reminders";
+  | "settings/reminders"
+  | "goals"
+  | "goals/new";
 
-const ROUTES: Route[] = ["home", "nutrition", "workouts", "workouts/active", "progress", "coach", "settings", "settings/profile", "settings/targets", "settings/reminders"];
+const ROUTES: Route[] = ["home", "nutrition", "workouts", "workouts/active", "progress", "coach", "settings", "settings/profile", "settings/targets", "settings/reminders", "goals", "goals/new"];
 
 function parse(): Route {
   const h = window.location.hash.replace(/^#\/?/, "").split("?")[0] ?? "";
@@ -38,4 +40,4 @@ export function useHashRoute(): [Route, (r: Route) => void] {
 
 export const isTabRoute = (r: Route) => ["home", "nutrition", "workouts", "progress", "coach"].includes(r);
 export const parentRoute = (r: Route): Route | null =>
-  r.startsWith("settings/") ? "settings" : r === "settings" ? "home" : r === "workouts/active" ? "workouts" : null;
+  r.startsWith("settings/") ? "settings" : r === "settings" || r === "goals" ? "home" : r === "goals/new" ? "goals" : r === "workouts/active" ? "workouts" : null;

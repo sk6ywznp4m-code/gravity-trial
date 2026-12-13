@@ -54,7 +54,7 @@ export async function teardown(ctx: TestCtx) {
 /** Очистка ТЕСТОВОЙ базы между наборами тестов. */
 export async function resetDb(db: Db) {
   await db.$executeRawUnsafe(
-    `TRUNCATE TABLE notification_deliveries, reminder_settings, workout_sets, workout_sessions, training_programs, ai_usage, ai_messages, food_recognitions, audit_logs, idempotency_keys, activity_days, meal_items, meals, favorite_foods, food_products,
+    `TRUNCATE TABLE goal_rewards, goal_plans, notification_deliveries, reminder_settings, workout_sets, workout_sessions, training_programs, ai_usage, ai_messages, food_recognitions, audit_logs, idempotency_keys, activity_days, meal_items, meals, favorite_foods, food_products,
      nutrition_targets, body_measurements, consents, health_constraints, user_preferences, user_goals, user_profiles,
      auth_identities, users RESTART IDENTITY CASCADE`,
   );

@@ -27,6 +27,8 @@ export async function exportUserData(db: Db, userId: string) {
       workoutSessions: { include: { sets: true } },
       reminderSettings: true,
       notifications: true,
+      goalPlans: true,
+      goalRewards: true,
     },
   });
   return JSON.parse(

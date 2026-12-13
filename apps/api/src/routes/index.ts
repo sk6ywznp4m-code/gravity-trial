@@ -5,6 +5,7 @@ import { internalRoutes } from "./internal.js";
 import { miscRoutes } from "./misc.js";
 import { nutritionRoutes } from "./nutrition.js";
 import { profileRoutes } from "./profile.js";
+import { goalRoutes } from "./goals.js";
 import { reminderRoutes } from "./reminders.js";
 import { workoutRoutes } from "./workouts.js";
 
@@ -19,6 +20,7 @@ export const registerRoutes: FastifyPluginAsync = async (app) => {
   await app.register(aiRoutes);
   await app.register(workoutRoutes);
   await app.register(reminderRoutes);
+  await app.register(goalRoutes);
   await app.register(miscRoutes);
   await app.register(internalRoutes);
 };

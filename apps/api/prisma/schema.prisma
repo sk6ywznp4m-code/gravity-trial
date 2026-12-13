@@ -73,6 +73,8 @@ model User {
   workoutSessions  WorkoutSession[]
   workoutSets      WorkoutSet[]
   reminderSettings ReminderSettings?
+  goalPlans        GoalPlan[]
+  goalRewards      GoalReward[]
   notifications    NotificationDelivery[]
   idempotencyKeys  IdempotencyKey[]
   auditLogs        AuditLog[]
@@ -722,4 +724,67 @@ model NotificationDelivery {
   @@unique([userId, type, localDate, channel])
   @@index([createdAt])
   @@map("notification_deliveries")
+}
+
+enum GoalHorizon {
+  week
+  month
+  half_year
+  year
+}
+
+enum GoalPlanStatus {
+  active
+  completed
+  expired
+  abandoned
+}
+
+/// Цель со сроком и планом (этап 4б). Активная у пользователя одна — частичный уникальный индекс в миграции.
+model GoalPlan {
+  id              String         @id @default(uuid()) @db.Uuid
+  userId          String         @map("user_id") @db.Uuid
+  horizon         GoalHorizon
+  /// Цель анкеты на момент постановки (снимок).
+  goalType        GoalType       @map("goal_type")
+  status          GoalPlanStatus @default(active)
+  startDate       DateTime       @map("start_date") @db.Date
+  endDate         DateTime       @map("end_date") @db.Date
+  startWeightKg   Float?         @map("start_weight_kg")
+  targetWeightKg  Float?         @map("target_weight_kg")
+  workoutsPerWeek Int            @map("workouts_per_week")
+  /// Ключевые упражнения: [{ exerciseId, reps, incrementKg, startE1rm, targetE1rm }].
+  lifts           Json
+  planVersion     String         @map("plan_version")
+  completedAt     DateTime?      @map("completed_at") @db.Timestamptz(3)
+  endedAt         DateTime?      @map("ended_at") @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("goal_plans")
+}
+
+enum RewardKind {
+  day
+  week
+  milestone
+  goal
+}
+
+/// Полученные награды (праздник показан один раз, XP начислен один раз).
+model GoalReward {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String     @map("user_id") @db.Uuid
+  kind      RewardKind
+  key       String
+  xp        Int
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
+  @@map("goal_rewards")
 }

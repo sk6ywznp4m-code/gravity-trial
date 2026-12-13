@@ -13,6 +13,8 @@ import { ActiveWorkoutScreen } from "./screens/workouts/ActiveWorkout";
 import { WorkoutsScreen } from "./screens/workouts/Workouts";
 import { ProfileEditScreen, SettingsScreen, TargetsScreen } from "./screens/Settings";
 import { RemindersScreen } from "./screens/Reminders";
+import { GoalsScreen } from "./screens/goals/Goals";
+import { GoalNewScreen } from "./screens/goals/GoalNew";
 
 // Экраны с графиками (Recharts) грузятся по требованию — главная открывается быстрее.
 const NutritionScreen = lazy(() => import("./screens/nutrition/Nutrition").then((m) => ({ default: m.NutritionScreen })));
@@ -77,6 +79,8 @@ export function App() {
       {route === "settings/profile" && <ProfileEditScreen navigate={navigate} />}
       {route === "settings/targets" && <TargetsScreen navigate={navigate} />}
       {route === "settings/reminders" && <RemindersScreen navigate={navigate} />}
+      {route === "goals" && <GoalsScreen navigate={navigate} />}
+      {route === "goals/new" && <GoalNewScreen navigate={navigate} />}
       {isTabRoute(route) && <BottomNav route={route} onNavigate={navigate} />}
     </Suspense>
   );

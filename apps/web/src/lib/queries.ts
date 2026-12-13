@@ -29,6 +29,12 @@ import type {
   WorkoutSetUpdateInput,
   ReminderSettings,
   ReminderSettingsDto,
+  GoalCreateInput,
+  GoalDto,
+  GoalHorizon,
+  GoalProposal,
+  GoalsResponse,
+  RewardClaimInput,
 } from "@form/shared";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, newIdempotencyKey } from "./api";
@@ -58,6 +64,8 @@ export const keys = {
   workoutProgram: ["workout-program"] as const,
   workoutCurrent: ["workout-current"] as const,
   workoutHistory: ["workout-history"] as const,
+  goals: ["goals"] as const,
+  goalProposal: (h: string) => ["goal-proposal", h] as const,
   alternatives: (exerciseId: string) => ["workout-alternatives", exerciseId] as const,
   reminders: ["reminders"] as const,
 };
@@ -390,5 +398,43 @@ export function useSaveReminderSettings() {
   return useMutation({
     mutationFn: (input: ReminderSettings) => api<ReminderSettingsDto>("/reminders/settings", { method: "PUT", body: input }),
     onSuccess: (d) => qc.setQueryData(keys.reminders, d),
+  });
+}
+
+// ── Цели (этап 4б) ──────────────────────────────────────────────────────────
+
+export const useGoals = () => useQuery({ queryKey: keys.goals, queryFn: () => api<GoalsResponse>("/goals") });
+
+export const useGoalProposal = (horizon: GoalHorizon) =>
+  useQuery({
+    queryKey: keys.goalProposal(horizon),
+    queryFn: () => api<GoalProposal>("/goals/proposal", { method: "POST", body: { horizon } }),
+    staleTime: 0,
+  });
+
+export function useCreateGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: GoalCreateInput) => api<GoalDto>("/goals", { method: "POST", body: input }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.goals }),
+  });
+}
+
+export function useAbandonGoal() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>("/goals/active", { method: "DELETE" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.goals }),
+  });
+}
+
+export function useClaimReward() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RewardClaimInput) => api<{ xp: number; alreadyClaimed: boolean }>("/goals/rewards/claim", { method: "POST", body: input }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.goals });
+      void qc.invalidateQueries({ queryKey: keys.home });
+    },
   });
 }

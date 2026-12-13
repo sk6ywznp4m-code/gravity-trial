@@ -2,7 +2,7 @@ import { expect, openAsTelegramUser, test } from "./fixtures";
 
 const USER = { id: 424242, first_name: "Иван", language_code: "ru" };
 
-test.describe.serial("Fit AI — этапы 1–3б", () => {
+test.describe.serial("Fit AI — этапы 1–4б", () => {
   test("вход через Telegram, согласия, анкета и расчёт нормы", async ({ page }) => {
     await openAsTelegramUser(page, USER);
 
@@ -263,6 +263,45 @@ test.describe.serial("Fit AI — этапы 1–3б", () => {
     await expect(page.getByTestId("rem-weigh-day-sun")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("rem-nutrition-toggle")).toHaveAttribute("aria-checked", "false");
     await expect(page.getByTestId("rem-nutrition-time")).toHaveCount(0);
+  });
+
+  test("цели: предложение на срок, согласование, план по этапам, награда с салютом", async ({ page }) => {
+    await openAsTelegramUser(page, USER);
+    await expect(page.getByTestId("home-goal")).toBeVisible();
+    await expect(page.getByTestId("home-short-goals")).toBeVisible();
+    await page.getByTestId("home-goal").click();
+    await expect(page.getByTestId("goal-empty")).toBeVisible();
+    await page.getByTestId("goal-new").click();
+
+    // Месяц: 4 этапа в плане
+    await expect(page.getByTestId("goal-new-screen")).toBeVisible();
+    await page.getByTestId("horizon-month").click();
+    await expect(page.getByTestId("goal-preview").locator("> div")).toHaveCount(4);
+    await expect(page.getByTestId("goal-workouts-value")).toHaveText("3");
+    await page.getByTestId("goal-agree").click();
+    await expect(page.getByTestId("goal-active")).toContainText("Цель на месяц");
+    await expect(page.getByTestId("goal-plan").locator('[data-testid^="milestone-"]')).toHaveCount(4);
+    await expect(page.getByTestId("milestone-0")).toContainText("Сейчас");
+
+    // Неделя с 1 тренировкой и силой «на текущем уровне» — уже выполнена (тренировка сегодня была)
+    await page.getByTestId("goal-change").click();
+    await page.getByTestId("horizon-week").click();
+    await expect(page.getByTestId("goal-preview").locator("> div")).toHaveCount(7);
+    await page.getByTestId("goal-workouts-minus").click();
+    await page.getByTestId("goal-workouts-minus").click();
+    await expect(page.getByTestId("goal-workouts-value")).toHaveText("1");
+    const minus = page.locator('[data-testid^="goal-lift-"][data-testid$="-minus"]');
+    for (let i = 0; i < (await minus.count()); i++) {
+      const b = minus.nth(i);
+      for (let k = 0; k < 20 && (await b.isEnabled()); k++) await b.click();
+    }
+    await page.getByTestId("goal-agree").click();
+    await expect(page.getByText("Цель выполнена!")).toBeVisible();
+    await page.getByTestId("claim-goal").click();
+    await expect(page.getByTestId("celebration")).toContainText("+400 XP");
+    await page.getByTestId("celebration").click();
+    await expect(page.getByTestId("celebration")).toHaveCount(0);
+    await expect(page.getByTestId("reward-goal")).toHaveCount(0);
   });
 
   test("подделанная initData отклоняется", async ({ page }) => {

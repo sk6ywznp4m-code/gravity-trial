@@ -1,5 +1,5 @@
 import type { MetricCard } from "@form/shared";
-import { Bell, Dumbbell, Flame, Settings, Plus } from "lucide-react";
+import { Bell, ChevronRight, Dumbbell, Flame, Settings, Plus, Target } from "lucide-react";
 import { motion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Journey } from "../components/Journey";
@@ -7,9 +7,63 @@ import { CalorieRing, MacroBar } from "../components/nutrition-viz";
 import { PageHeader, Screen } from "../components/Shell";
 import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, cx } from "../components/ui";
 import { fmt, formatDate, greetingKey, longToday, signed } from "../lib/format";
-import { useHome } from "../lib/queries";
+import { useGoals, useHome } from "../lib/queries";
+import { GoalBar, RewardList } from "./goals/Goals";
 import type { Route } from "../lib/router";
 import { useMe } from "../lib/session";
+
+/** Карточка цели на главной: долгосрочная цель (прогресс и план) и цели на сегодня/неделю. */
+function GoalCard({ navigate }: { navigate: (r: Route) => void }) {
+  const { t } = useTranslation();
+  const { data } = useGoals();
+  if (!data) return null;
+  const g = data.active;
+  const daily = data.shortTerm.daily;
+  const weekly = data.shortTerm.weekly;
+  const done = (l: { done: boolean }[]) => l.filter((x) => x.done).length;
+  return (
+    <>
+      {data.rewards.length > 0 && (
+        <div className="mt-3">
+          <RewardList rewards={data.rewards} />
+        </div>
+      )}
+      <Card className="mt-3" onClick={() => navigate("goals")} testId="home-goal">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-accent/15 text-accent">
+            <Target className="size-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] font-bold leading-tight">{g ? t(`goalPlan.horizonLong.${g.horizon}`) : t("goalPlan.homeTitle")}</div>
+            <div className="text-[12px] text-ink-3">
+              {g ? `${t("goalPlan.daysLeft", { n: g.daysLeft })} · ${t(`goalPlan.pace.${g.pace}`)}` : t("goalPlan.homeCta")}
+            </div>
+          </div>
+          {g ? <div className="num text-[20px] font-bold">{Math.round(g.progress.overall * 100)}%</div> : <ChevronRight className="size-5 text-ink-3" />}
+        </div>
+        {g ? (
+          <GoalBar progress={g.progress.overall} planned={g.plannedProgress} className="mt-3" />
+        ) : (
+          <p className="mt-2 text-[13px] leading-snug text-ink-2">{t("goalPlan.homeEmpty")}</p>
+        )}
+        {(daily.length > 0 || weekly.length > 0) && (
+          <div className="mt-3 flex gap-2 text-[12px]" data-testid="home-short-goals">
+            {daily.length > 0 && (
+              <span className="num rounded-full bg-card-2 px-3 py-1 text-ink-2">
+                {t("goalPlan.today")}: <b className="text-ink">{done(daily)}/{daily.length}</b>
+              </span>
+            )}
+            {weekly.length > 0 && (
+              <span className="num rounded-full bg-card-2 px-3 py-1 text-ink-2">
+                {t("goalPlan.thisWeek")}: <b className="text-ink">{done(weekly)}/{weekly.length}</b>
+              </span>
+            )}
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
 
 function Metric({
   label,
@@ -115,6 +169,8 @@ export function HomeScreen({ navigate }: { navigate: (r: Route) => void }) {
       <Card className="mt-3">
         <Journey level={data.journey.level} progress={data.journey.progress} animated={me.preferences.animationsEnabled} />
       </Card>
+
+      <GoalCard navigate={navigate} />
 
       <SectionTitle
         action={

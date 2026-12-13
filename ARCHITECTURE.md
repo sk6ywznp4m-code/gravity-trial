@@ -104,6 +104,7 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 | 2+. Позже | `food_sources` (USDA/OFF кэш с датой обновления), `recipes`, `recipe_items`, `water_logs` |
 | 3а. Тренировки (сделано) | `training_programs` (активная одна — частичный уникальный индекс; программа JSON, `input_key` — отпечаток анкеты без данных здоровья, `customized`), `workout_sessions` (одна незавершённая; `local_date`, длительность, RPE, заметка, оценка ккал, объём, снимок плана), `workout_sets` (вес, повторы/секунды, RPE, выполнен). Каталог упражнений — в коде (`packages/shared/src/exercises.ts`), не в БД |
 | 3б. Напоминания (сделано) | `reminder_settings` (одна строка на пользователя: общий выключатель, тихие часы, вкл/время по типам — минуты от полуночи, день взвешивания), `notification_deliveries` (тип, `local_date`, канал telegram/apns/fcm, статус claimed/sent/skipped/failed; уникально по пользователю+типу+дню+каналу), `users.bot_blocked_at`; позже `exercise_media` |
+| 4б. Цели (сделано) | `goal_plans` (срок week/month/half_year/year, статус active/completed/expired/abandoned — одна активная, частичный уникальный индекс; даты, стартовый/целевой вес, тренировок в неделю, ключевые упражнения JSON — старт/цель расчётного максимума, версия формулы), `goal_rewards` (вид day/week/milestone/goal, ключ, XP; уникально по пользователю+виду+ключу — XP один раз) |
 | 4. Геймификация | `achievements`, `user_achievements`, `challenges`, `challenge_participants`, `journey_events` |
 | 5. Монетизация и админка | `subscriptions`, `payments` (провайдер, внешний ID, статус, идемпотентность webhook), `plans`, `promo_codes`, `admin_users`, `content_moderation`, `feature_flags` |
 
@@ -139,6 +140,19 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   Нечего сказать (сегодня нет тренировки) → статус `skipped`.
 - Почему бот, а не воркер: у бота уже есть токен Telegram и внутренний токен API — не нужно менять переменные окружения сервисов.
 - Пользователь: `GET/PUT /v1/reminders/settings`, экран Mini App «Настройки → Напоминания», команда бота `/reminders`.
+
+## Цели и план (этап 4б)
+
+- `packages/shared/src/goals.ts` — предложение цели (`proposeGoal`: безопасный темп веса по типу цели, нижняя граница ИМТ 18,5,
+  рост силы по уровню и сроку с замедлением), проверка выбора (`validateGoalChoice`), план по этапам (`buildGoalPlan`: вес —
+  одинаковый % в неделю, сила — по кривой с замедлением, тренировки — линейно), прогресс и темп (`goalProgress`, `plannedProgress`,
+  `goalPace`), краткосрочные цели (`shortTermGoals`), XP наград, шаг выбора по рабочему весу (`stepLiftTarget`).
+- `apps/api/src/services/goals.ts` + `routes/goals.ts` — `GET /v1/goals` (активная цель с планом и фактом, последняя завершённая,
+  краткосрочные цели, доступные награды), `POST /v1/goals/proposal`, `POST /v1/goals`, `DELETE /v1/goals/active`,
+  `POST /v1/goals/rewards/claim`. Факт: вес — среднее за 7 дней из `body_measurements`, тренировки — завершённые `workout_sessions`,
+  сила — лучший расчётный максимум (Эпли) из выполненных `workout_sets`. Данные здоровья — только при согласии `health_data`.
+- Mini App: `screens/goals/Goals.tsx` (цель, план/факт, краткосрочные цели, награды), `GoalNew.tsx` (срок → предложение →
+  подстройка → согласовать), `components/Celebration.tsx` (салют на canvas), карточка на главной.
 
 ## Подсистемы, подготовленные к расширению
 
