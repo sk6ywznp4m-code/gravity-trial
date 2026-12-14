@@ -16,6 +16,7 @@ import { RemindersScreen } from "./screens/Reminders";
 import { GoalsScreen } from "./screens/goals/Goals";
 import { GoalNewScreen } from "./screens/goals/GoalNew";
 import { NewsScreen } from "./screens/News";
+import { RouteScreen } from "./screens/Route";
 
 // Экраны с графиками (Recharts) грузятся по требованию — главная открывается быстрее.
 const NutritionScreen = lazy(() => import("./screens/nutrition/Nutrition").then((m) => ({ default: m.NutritionScreen })));
@@ -83,6 +84,7 @@ export function App() {
       {route === "goals" && <GoalsScreen navigate={navigate} />}
       {route === "goals/new" && <GoalNewScreen navigate={navigate} />}
       {route === "news" && <NewsScreen />}
+      {route === "route" && <RouteScreen />}
       {isTabRoute(route) && <BottomNav route={route} onNavigate={navigate} />}
     </Suspense>
   );

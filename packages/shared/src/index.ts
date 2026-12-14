@@ -14,3 +14,4 @@ export * from "./goals.js";
 export * from "./food-match.js";
 export * from "./exercise-media.js";
 export * from "./news.js";
+export * from "./route.js";

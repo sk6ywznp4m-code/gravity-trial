@@ -1,5 +1,5 @@
 import { getExercise, WEEKDAYS, type Weekday, type WorkoutProgramDto } from "@form/shared";
-import { AlertTriangle, CalendarDays, ChevronRight, Dumbbell, History, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronRight, Dumbbell, History, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExerciseAnim, ExerciseThumb, TechniqueSheet } from "../../components/ExerciseMedia";
@@ -34,6 +34,16 @@ export function WorkoutsScreen({ navigate }: { navigate: (r: Route) => void }) {
   return (
     <Screen testId="workouts-screen">
       <PageHeader title={t("workouts.title")} />
+      <Card className="mb-3 flex items-center gap-3 !py-3" onClick={() => navigate("route")} testId="open-route">
+        <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent/15">
+          <MapPin className="size-5 text-accent" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] font-semibold">{t("route.open")}</div>
+          <div className="text-[12px] text-ink-3">{t("route.openHint")}</div>
+        </div>
+        <ChevronRight className="size-5 text-ink-3" />
+      </Card>
       {!p ? (
         <Card className="flex flex-col items-center py-8 text-center" testId="workouts-no-program">
           <div className="grid size-16 place-items-center rounded-3xl bg-card-2">

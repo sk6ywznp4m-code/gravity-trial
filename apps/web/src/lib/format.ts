@@ -41,3 +41,11 @@ export function timeAgo(isoDateTime: string, now = Date.now()): string {
   if (d < 7) return rtf.format(-d, "day");
   return new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short" }).format(new Date(isoDateTime));
 }
+
+/** Локальные дата и время события: «14 дек., 17:51» (withTime=false — только дата). */
+export function dateTime(at: string | number, withTime = true): string {
+  const opts: Intl.DateTimeFormatOptions = withTime
+    ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }
+    : { day: "numeric", month: "short", year: "numeric" };
+  return new Intl.DateTimeFormat(loc(), opts).format(new Date(at));
+}

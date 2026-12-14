@@ -366,6 +366,50 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(video.locator("iframe")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
   });
 
+  test("маршрут: запись с GPS, километровая отметка, возврат к старту, сохранение на устройстве", async ({ page, context }) => {
+    await context.grantPermissions(["geolocation"]);
+    const at = (i: number) => ({ latitude: 55.75 + i * 0.001, longitude: 37.6, accuracy: 45 });
+    await context.setGeolocation(at(0));
+    await openAsTelegramUser(page, USER, "#/workouts");
+    await page.getByTestId("open-route").click();
+    await expect(page.getByTestId("route-screen")).toBeVisible();
+    await page.getByRole("tab", { name: "Велосипед" }).click();
+    await page.getByTestId("route-start").click();
+    await expect(page.getByTestId("route-map")).toBeVisible();
+
+    // ~1,2 км на север: 11 шагов по ~111 м
+    for (let i = 1; i <= 11; i++) {
+      await page.waitForTimeout(1100);
+      await context.setGeolocation(at(i));
+    }
+    await expect(page.getByTestId("route-distance")).toContainText(/1,[01]\d/, { timeout: 5000 });
+    await expect(page.getByTestId("route-km-marker")).toHaveCount(1);
+
+    await page.getByTestId("route-back-toggle").click();
+    await expect(page.getByTestId("route-backtrack")).toContainText("на юг");
+    await expect(page.getByTestId("route-back-straight")).toContainText("км");
+
+    // Пауза: перемещение во время паузы не добавляет расстояния
+    await page.getByTestId("route-pause").click();
+    const paused = (await page.getByTestId("route-distance").textContent()) ?? "";
+    await context.setGeolocation(at(20));
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId("route-distance")).toHaveText(paused);
+
+    // После перезагрузки запись продолжается
+    await page.reload();
+    await expect(page.getByTestId("route-resume")).toBeVisible();
+    await expect(page.getByTestId("route-distance")).toHaveText(paused);
+
+    await page.getByTestId("route-finish").click();
+    await page.getByTestId("route-finish-save").click();
+    const summary = page.getByTestId("route-summary");
+    await expect(summary).toBeVisible();
+    await expect(summary).toContainText("1-й км");
+    await page.getByTestId("route-summary-close").click();
+    await expect(page.getByTestId("route-history-item")).toHaveCount(1);
+  });
+
   test("подделанная initData отклоняется", async ({ page }) => {
     await page.route("https://telegram.org/**", (r) => r.fulfill({ body: "", contentType: "text/javascript" }));
     await page.addInitScript(() => {
