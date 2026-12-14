@@ -1,6 +1,7 @@
 import { localDateInTz } from "@form/shared";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { IntroHost } from "./components/Intro";
 import { BottomNav } from "./components/Shell";
 import { Splash } from "./components/Splash";
 import { Button, CenterSpinner, Spinner } from "./components/ui";
@@ -86,6 +87,7 @@ export function App() {
       {route === "news" && <NewsScreen />}
       {route === "route" && <RouteScreen />}
       {isTabRoute(route) && <BottomNav route={route} onNavigate={navigate} />}
+      {route === "home" && <IntroHost />}
     </Suspense>
   );
 }

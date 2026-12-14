@@ -39,6 +39,8 @@ export interface MeDto {
     hapticsEnabled: boolean;
     waterTrackingEnabled: boolean;
     exerciseFigure: ExerciseFigure;
+    tourDone: boolean;
+    seenRelease: string | null;
   };
   /** Фигура для иллюстраций упражнений с учётом пола из профиля. */
   exerciseFigure: Sex;

@@ -8,7 +8,7 @@
  * Демо-аккаунт изолирован: is_demo = true, вход только через provider = dev,
  * Telegram id отсутствует (CHECK-ограничение в БД), поэтому данные не попадают в реальные аккаунты.
  */
-import { addDays } from "@form/shared";
+import { addDays, LATEST_RELEASE } from "@form/shared";
 import type { Db } from "../db.js";
 import { recordActivity } from "./activity.js";
 import { recalculateTargets } from "./nutrition-targets.js";
@@ -36,7 +36,8 @@ export async function ensureDemoUser(db: Db) {
       firstName: "Демо",
       timeZone: DEMO_TZ,
       identities: { create: { provider: "dev", providerUserId: DEMO_IDENTITY } },
-      preferences: { create: { locale: "ru", theme: "dark" } },
+      // Демо уже «знакомо» с приложением: обучение и «Что нового» не всплывают поверх демонстрации.
+      preferences: { create: { locale: "ru", theme: "dark", tourDone: true, seenRelease: LATEST_RELEASE } },
       consents: {
         create: (["terms", "privacy", "age_confirmation", "health_data"] as const).map((type) => ({
           type,

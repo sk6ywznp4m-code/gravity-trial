@@ -47,6 +47,27 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("home-screen")).toBeVisible();
     await expect(page.getByTestId("greeting")).toContainText("Иван");
     await expect(page.getByTestId("calorie-ring")).toContainText(/2\s?710/);
+
+    // Этап 4е: обучение по кнопкам при первом запуске
+    await expect(page.getByTestId("tour-step-welcome")).toBeVisible();
+    await page.getByTestId("tour-next").click();
+    await expect(page.getByTestId("tour-step-calories")).toBeVisible();
+    await page.getByTestId("tour-next").click();
+    await expect(page.getByTestId("tour-step-nutrition")).toBeVisible();
+    await page.getByTestId("tour-back").click();
+    await expect(page.getByTestId("tour-step-calories")).toBeVisible();
+    for (const step of ["nutrition", "workouts", "progress", "coach", "settings", "done"]) {
+      await page.getByTestId("tour-next").click();
+      await expect(page.getByTestId(`tour-step-${step}`)).toBeVisible();
+    }
+    await page.getByTestId("tour-next").click();
+    await expect(page.getByTestId("tour")).toHaveCount(0);
+    // Отметка сохранена на сервере: после перезагрузки ни обучения, ни «Что нового»
+    await page.reload();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await page.waitForTimeout(900);
+    await expect(page.getByTestId("tour")).toHaveCount(0);
+    await expect(page.getByTestId("whats-new")).toHaveCount(0);
   });
 
   test("дневник: добавить, изменить граммовку, удалить — итоги пересчитываются", async ({ page }) => {
@@ -408,6 +429,25 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(summary).toContainText("1-й км");
     await page.getByTestId("route-summary-close").click();
     await expect(page.getByTestId("route-history-item")).toHaveCount(1);
+  });
+
+  test("помощь: «Что нового» и повтор обучения из настроек", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/settings");
+    await page.getByTestId("open-whats-new").click();
+    await expect(page.getByTestId("whats-new")).toBeVisible();
+    await expect(page.getByTestId("whats-new-route")).toContainText("Запись маршрута");
+    await page.getByTestId("whats-new-close").click();
+    await expect(page.getByTestId("whats-new")).toHaveCount(0);
+
+    await page.getByTestId("replay-tour").click();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await expect(page.getByTestId("tour-step-welcome")).toBeVisible();
+    await page.getByTestId("tour-skip").click();
+    await expect(page.getByTestId("tour")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await page.waitForTimeout(900);
+    await expect(page.getByTestId("tour")).toHaveCount(0);
   });
 
   test("подделанная initData отклоняется", async ({ page }) => {

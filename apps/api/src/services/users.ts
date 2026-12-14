@@ -82,6 +82,8 @@ export async function getMe(db: Db, userId: string): Promise<MeDto> {
       hapticsEnabled: p?.hapticsEnabled ?? true,
       waterTrackingEnabled: p?.waterTrackingEnabled ?? false,
       exerciseFigure: (p?.exerciseFigure ?? "auto") as ExerciseFigure,
+      tourDone: p ? p.tourDone : Boolean(user.profile?.onboardingCompletedAt),
+      seenRelease: p?.seenRelease ?? null,
     },
     exerciseFigure: resolveExerciseFigure(p?.exerciseFigure as ExerciseFigure | undefined, (user.profile?.sex as Sex | null | undefined) ?? null),
     consents,

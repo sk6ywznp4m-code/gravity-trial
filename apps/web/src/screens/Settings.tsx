@@ -1,4 +1,4 @@
-import { EXERCISE_FIGURES, THEMES, type MeDto, type PreferencesInput } from "@form/shared";
+import { EXERCISE_FIGURES, RELEASES, THEMES, type MeDto, type PreferencesInput } from "@form/shared";
 import { ChevronLeft, ChevronRight, Download, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,6 +8,7 @@ import { Badge, Button, Card, CenterSpinner, IconButton, NumberInput, SectionTit
 import { api, ApiError, setToken } from "../lib/api";
 import { fmt } from "../lib/format";
 import { AiConsentSheet } from "../components/ai";
+import { useSaveIntro, WhatsNewSheet } from "../components/Intro";
 import { keys, useAiStatus, usePlanPreview, useProfile, useRecalculateTargets, useSetManualTargets, useTarget } from "../lib/queries";
 import type { Route } from "../lib/router";
 import { useMe, useSession } from "../lib/session";
@@ -40,6 +41,8 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
   const [deleting, setDeleting] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const saveIntro = useSaveIntro();
   useBack(() => navigate("home"));
 
   const savePrefs = async (p: PreferencesInput) => {
@@ -163,6 +166,20 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
         <Row label={<span className="flex items-center gap-2 text-danger"><Trash2 className="size-4" /> {t("settings.deleteAccount")}</span>} onClick={() => setDeleting(true)} testId="delete-account" />
       </Card>
       <AiConsentSheet open={aiConsentOpen} onClose={() => setAiConsentOpen(false)} onGranted={() => setAiConsentOpen(false)} />
+
+      <SectionTitle>{t("intro.settingsTitle")}</SectionTitle>
+      <Card className="!py-1">
+        <Row
+          label={t("intro.replayTour")}
+          onClick={() => {
+            void saveIntro({ tourDone: false });
+            navigate("home");
+          }}
+          testId="replay-tour"
+        />
+        <Row label={t("intro.whatsNew.title")} onClick={() => setWhatsNewOpen(true)} testId="open-whats-new" />
+      </Card>
+      <WhatsNewSheet open={whatsNewOpen} ids={RELEASES.map((r) => r.id)} onClose={() => setWhatsNewOpen(false)} />
 
       <SectionTitle>{t("settings.about")}</SectionTitle>
       <p className="px-1 text-[13px] text-ink-3">{t("settings.disclaimer")}</p>

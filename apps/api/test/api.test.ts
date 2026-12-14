@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addDays, localDateInTz } from "@form/shared";
+import { addDays, LATEST_RELEASE, localDateInTz } from "@form/shared";
 import {
   ALL_CONSENTS,
   INTERNAL_TOKEN,
@@ -116,6 +116,19 @@ describe("анкета и норма", () => {
     expect(bad.statusCode).toBe(400);
     await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { exerciseFigure: "auto" } });
     expect((await me()).exerciseFigure).toBe("male");
+  });
+
+  it("обучение и «Что нового»: новому пользователю обучение, отметки сохраняются", async () => {
+    const me = async () => (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(tokenA) })).json();
+    expect((await me()).preferences).toMatchObject({ tourDone: false, seenRelease: null });
+    const r = await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { tourDone: true, seenRelease: LATEST_RELEASE } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().preferences).toMatchObject({ tourDone: true, seenRelease: LATEST_RELEASE });
+    const bad = await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { seenRelease: "x".repeat(60) } });
+    expect(bad.statusCode).toBe(400);
+    // Пройти обучение заново из настроек
+    await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { tourDone: false } });
+    expect((await me()).preferences.tourDone).toBe(false);
   });
 
   it("невалидная анкета — 400 с деталями", async () => {

@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { EXERCISE_FIGURES } from "./exercise-media.js";
+import { RELEASE_IDS } from "./releases.js";
 import {
   CONSENT_TYPES,
   EQUIPMENT,
@@ -86,6 +87,10 @@ export const preferencesSchema = z.object({
   hapticsEnabled: z.boolean().optional(),
   waterTrackingEnabled: z.boolean().optional(),
   exerciseFigure: z.enum(EXERCISE_FIGURES).optional(),
+  /** Обучение по кнопкам пройдено или пропущено. */
+  tourDone: z.boolean().optional(),
+  /** Последнее просмотренное обновление в «Что нового». */
+  seenRelease: z.enum(RELEASE_IDS).optional(),
 });
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
 

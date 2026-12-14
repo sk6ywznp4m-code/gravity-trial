@@ -212,6 +212,10 @@ model UserPreferences {
   waterTrackingEnabled Boolean   @default(false) @map("water_tracking_enabled")
   /// Фигура в иллюстрациях упражнений: auto (по полу из профиля), male, female.
   exerciseFigure       String    @default("auto") @map("exercise_figure")
+  /// Обучение по кнопкам пройдено или пропущено (этап 4е).
+  tourDone             Boolean   @default(false) @map("tour_done")
+  /// Последнее просмотренное обновление в «Что нового» (id из packages/shared/src/releases.ts).
+  seenRelease          String?   @map("seen_release")
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
