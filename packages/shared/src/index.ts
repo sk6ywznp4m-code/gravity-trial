@@ -12,3 +12,4 @@ export * from "./workouts.js";
 export * from "./reminders.js";
 export * from "./goals.js";
 export * from "./food-match.js";
+export * from "./exercise-media.js";

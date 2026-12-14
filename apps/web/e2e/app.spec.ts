@@ -205,6 +205,19 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("workout-next")).toContainText("Всё тело · A");
     await expect(page.getByTestId("program-days")).toBeVisible();
 
+    // Техника: анимация упражнения, мышцы, смена фигуры М/Ж
+    await page.getByTestId("exercise-thumb").first().click();
+    const sheet = page.getByTestId("technique-sheet");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("technique-muscles")).toBeVisible();
+    const frame = sheet.getByTestId("exercise-anim").first().locator("img").first();
+    await expect(frame).toHaveAttribute("src", /_m_0\.webp$/);
+    await expect.poll(() => frame.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+    await sheet.getByRole("tab", { name: "Женщина" }).click();
+    await expect(frame).toHaveAttribute("src", /_f_0\.webp$/);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+
     // Замена: только безопасные альтернативы того же типа
     const first = page.getByTestId("program-exercise").first();
     const before = await first.innerText();

@@ -1,4 +1,4 @@
-import type { ConsentType, MeDto } from "@form/shared";
+import { resolveExerciseFigure, type ConsentType, type ExerciseFigure, type MeDto, type Sex } from "@form/shared";
 import type { Db, Prisma } from "../db.js";
 import type { TelegramUser } from "../lib/telegram-auth.js";
 
@@ -19,7 +19,7 @@ export async function upsertTelegramUser(db: Db, tg: TelegramUser) {
     languageCode: tg.language_code ?? null,
     lastSeenAt: new Date(),
   };
-  return db.$transaction(async (tx) => {
+  const attempt = () => db.$transaction(async (tx) => {
     const identity = await tx.authIdentity.findUnique({
       where: { provider_providerUserId: { provider: "telegram", providerUserId } },
     });
@@ -35,6 +35,13 @@ export async function upsertTelegramUser(db: Db, tg: TelegramUser) {
       },
     });
   });
+  try {
+    return await attempt();
+  } catch (e) {
+    // Два одновременных первых входа: второй упирается в уникальность — пользователь уже создан, входим им.
+    if ((e as { code?: string }).code === "P2002") return attempt();
+    throw e;
+  }
 }
 
 export async function findUserByTelegramId(db: Db, telegramId: number) {
@@ -49,7 +56,7 @@ export async function getMe(db: Db, userId: string): Promise<MeDto> {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
     include: {
-      profile: { select: { displayName: true, onboardingCompletedAt: true } },
+      profile: { select: { displayName: true, onboardingCompletedAt: true, sex: true } },
       preferences: true,
       consents: { orderBy: { createdAt: "desc" } },
     },
@@ -74,7 +81,9 @@ export async function getMe(db: Db, userId: string): Promise<MeDto> {
       animationsEnabled: p?.animationsEnabled ?? true,
       hapticsEnabled: p?.hapticsEnabled ?? true,
       waterTrackingEnabled: p?.waterTrackingEnabled ?? false,
+      exerciseFigure: (p?.exerciseFigure ?? "auto") as ExerciseFigure,
     },
+    exerciseFigure: resolveExerciseFigure(p?.exerciseFigure as ExerciseFigure | undefined, (user.profile?.sex as Sex | null | undefined) ?? null),
     consents,
     plan: user.plan,
   };

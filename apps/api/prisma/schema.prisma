@@ -210,6 +210,8 @@ model UserPreferences {
   animationsEnabled    Boolean   @default(true) @map("animations_enabled")
   hapticsEnabled       Boolean   @default(true) @map("haptics_enabled")
   waterTrackingEnabled Boolean   @default(false) @map("water_tracking_enabled")
+  /// Фигура в иллюстрациях упражнений: auto (по полу из профиля), male, female.
+  exerciseFigure       String    @default("auto") @map("exercise_figure")
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -1,4 +1,4 @@
-import { THEMES, type MeDto, type PreferencesInput } from "@form/shared";
+import { EXERCISE_FIGURES, THEMES, type MeDto, type PreferencesInput } from "@form/shared";
 import { ChevronLeft, ChevronRight, Download, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -141,6 +141,12 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
             { value: "ru", label: "Русский" },
             { value: "en", label: "English" },
           ]}
+        />
+        <div className="mb-2 mt-4 text-[13px] text-ink-3">{t("technique.figure")}</div>
+        <Segmented
+          value={me.preferences.exerciseFigure}
+          onChange={(v) => void savePrefs({ exerciseFigure: v })}
+          options={EXERCISE_FIGURES.map((x) => ({ value: x, label: t(`technique.figures.${x}`) }))}
         />
         <div className="mt-2">
           <Toggle testId="toggle-animations" label={t("settings.animations")} checked={me.preferences.animationsEnabled} onChange={(v) => void savePrefs({ animationsEnabled: v })} />

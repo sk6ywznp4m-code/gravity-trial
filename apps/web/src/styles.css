@@ -198,3 +198,12 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .hero-zoom, .hero-twinkle, .hero-aurora, .hero-fog, .hero-fog2, .hero-ring, .hero-pulse, .hero-wave { animation: none; }
 }
+
+/* ── Анимация упражнения: второй кадр плавно появляется и исчезает ── */
+.ex-f1 { animation: ex-swap 2.6s ease-in-out infinite; }
+@keyframes ex-swap {
+  0%, 35% { opacity: 0; }
+  50%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+[data-motion="off"] .ex-f1 { animation: none !important; opacity: 0; }

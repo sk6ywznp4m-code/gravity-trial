@@ -43,6 +43,14 @@ describe("авторизация", () => {
     expect(r.statusCode).toBe(401);
   });
 
+  it("одновременные первые входы нового пользователя — оба успешны, аккаунт один", async () => {
+    const send = () => ctx.app.inject({ method: "POST", url: "/v1/auth/telegram", payload: { initData: initDataFor(1099) } });
+    const rs = await Promise.all([send(), send(), send()]);
+    expect(rs.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    const ids = await Promise.all(rs.map(async (r) => (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(r.json().token) })).json().id));
+    expect(new Set(ids).size).toBe(1);
+  });
+
   it("устаревший initData — 401", async () => {
     const old = initDataFor(1001, {}, Math.floor(Date.now() / 1000) - 200_000);
     const r = await ctx.app.inject({ method: "POST", url: "/v1/auth/telegram", payload: { initData: old } });
@@ -95,6 +103,19 @@ describe("анкета и норма", () => {
     expect(t.proteinG).toBe(178);
     expect(t.bmr).toBe(1925);
     expect(t.isManual).toBe(false);
+  });
+
+  it("фигура в иллюстрациях упражнений: по полу из анкеты или выбор пользователя", async () => {
+    const me = async () => (await ctx.app.inject({ method: "GET", url: "/v1/me", headers: auth(tokenA) })).json();
+    expect((await me()).preferences.exerciseFigure).toBe("auto");
+    expect((await me()).exerciseFigure).toBe("male"); // пол из анкеты
+    const r = await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { exerciseFigure: "female" } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().exerciseFigure).toBe("female");
+    const bad = await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { exerciseFigure: "robot" } });
+    expect(bad.statusCode).toBe(400);
+    await ctx.app.inject({ method: "PATCH", url: "/v1/me/preferences", headers: auth(tokenA), payload: { exerciseFigure: "auto" } });
+    expect((await me()).exerciseFigure).toBe("male");
   });
 
   it("невалидная анкета — 400 с деталями", async () => {

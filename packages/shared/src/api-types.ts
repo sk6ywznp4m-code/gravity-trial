@@ -1,8 +1,10 @@
 import type { NextWorkoutDto, WorkoutWeekDto } from "./workouts.js";
+import type { ExerciseFigure } from "./exercise-media.js";
 /**
  * Типы ответов API (DTO). Сервер обязан возвращать именно эти формы.
  */
 import type {
+  Sex,
   ConsentType,
   GoalType,
   Locale,
@@ -36,7 +38,10 @@ export interface MeDto {
     animationsEnabled: boolean;
     hapticsEnabled: boolean;
     waterTrackingEnabled: boolean;
+    exerciseFigure: ExerciseFigure;
   };
+  /** Фигура для иллюстраций упражнений с учётом пола из профиля. */
+  exerciseFigure: Sex;
   consents: Partial<Record<ConsentType, { granted: boolean; version: string; at: string }>>;
   plan: "free" | "pro";
 }

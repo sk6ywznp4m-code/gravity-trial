@@ -103,13 +103,26 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 | 2. ИИ (сделано) | `food_recognitions` (черновик: позиции, совпадение со справочником, снимок ценности на 100 г, статус pending/confirmed/discarded), `ai_messages` (история тренера), `ai_usage` (модель, токены, секунды аудио, `local_date` — лимиты и стоимость) |
 | 2+. Позже | `food_sources` (USDA/OFF кэш с датой обновления), `recipes`, `recipe_items`, `water_logs` |
 | 3а. Тренировки (сделано) | `training_programs` (активная одна — частичный уникальный индекс; программа JSON, `input_key` — отпечаток анкеты без данных здоровья, `customized`), `workout_sessions` (одна незавершённая; `local_date`, длительность, RPE, заметка, оценка ккал, объём, снимок плана), `workout_sets` (вес, повторы/секунды, RPE, выполнен). Каталог упражнений — в коде (`packages/shared/src/exercises.ts`), не в БД |
-| 3б. Напоминания (сделано) | `reminder_settings` (одна строка на пользователя: общий выключатель, тихие часы, вкл/время по типам — минуты от полуночи, день взвешивания), `notification_deliveries` (тип, `local_date`, канал telegram/apns/fcm, статус claimed/sent/skipped/failed; уникально по пользователю+типу+дню+каналу), `users.bot_blocked_at`; позже `exercise_media` |
+| 3б. Напоминания (сделано) | `reminder_settings` (одна строка на пользователя: общий выключатель, тихие часы, вкл/время по типам — минуты от полуночи, день взвешивания), `notification_deliveries` (тип, `local_date`, канал telegram/apns/fcm, статус claimed/sent/skipped/failed; уникально по пользователю+типу+дню+каналу), `users.bot_blocked_at` |
 | 4б. Цели (сделано) | `goal_plans` (срок week/month/half_year/year, статус active/completed/expired/abandoned — одна активная, частичный уникальный индекс; даты, стартовый/целевой вес, тренировок в неделю, ключевые упражнения JSON — старт/цель расчётного максимума, версия формулы), `goal_rewards` (вид day/week/milestone/goal, ключ, XP; уникально по пользователю+виду+ключу — XP один раз) |
 | 4. Геймификация | `achievements`, `user_achievements`, `challenges`, `challenge_participants`, `journey_events` |
 | 5. Монетизация и админка | `subscriptions`, `payments` (провайдер, внешний ID, статус, идемпотентность webhook), `plans`, `promo_codes`, `admin_users`, `content_moderation`, `feature_flags` |
 
 Принципы для будущих таблиц: время — UTC + `local_date`; снимки данных вместо ссылок там, где важна история;
 внешние ID платёжных и ИИ-провайдеров — уникальные ключи для идемпотентности; персональные данные — каскадное удаление.
+
+## Иллюстрации упражнений (этап 4а)
+
+- Картинки — статичные файлы `apps/web/public/exercises/<id>_<m|f>_<0|1>.webp` (кадр 0 — начало движения, 1 — конец), отдаются
+  вместе с веб-приложением, в БД не хранятся. Исходники сгенерированы ИИ (OpenAI, одноразово, по промптам из
+  `docs/exercise-image-prompts.md`); нарезка на кадры и сжатие — `apps/web/scripts/split-exercise-images.py`.
+- `packages/shared/src/exercise-media.ts` — мышцы упражнений (`EXERCISE_MUSCLES`: основные/вспомогательные), пути кадров
+  (`exerciseFrames`), выбор фигуры (`resolveExerciseFigure`: настройка `auto|male|female`, `auto` — по полу из анкеты). Мобильные
+  приложения могут взять те же файлы по тому же пути с сервера.
+- `user_preferences.exercise_figure` (CHECK `auto|male|female`), `PATCH /v1/me/preferences { exerciseFigure }`; в `GET /v1/me` —
+  настройка и итоговая фигура `exerciseFigure: male|female`.
+- Веб: `ExerciseAnim` (плавная смена двух кадров, CSS; при выключенных анимациях — статичный первый кадр), `ExerciseThumb`,
+  `TechniqueSheet` (крупная анимация, переключатель М/Ж, кадры «начало/конец», мышцы, подсказки).
 
 ## Тренировки (этап 3а)
 

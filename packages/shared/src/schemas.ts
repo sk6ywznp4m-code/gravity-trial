@@ -3,6 +3,7 @@
  * и клиентом (формы, типы ответов).
  */
 import { z } from "zod";
+import { EXERCISE_FIGURES } from "./exercise-media.js";
 import {
   CONSENT_TYPES,
   EQUIPMENT,
@@ -84,6 +85,7 @@ export const preferencesSchema = z.object({
   animationsEnabled: z.boolean().optional(),
   hapticsEnabled: z.boolean().optional(),
   waterTrackingEnabled: z.boolean().optional(),
+  exerciseFigure: z.enum(EXERCISE_FIGURES).optional(),
 });
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
 

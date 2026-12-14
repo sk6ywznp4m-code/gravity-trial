@@ -2,7 +2,9 @@ import { getExercise, type WorkoutExerciseDto, type WorkoutSessionDto, type Work
 import { Check, ChevronLeft, Flame, Plus, Timer, Trash2, Trophy, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ExerciseThumb, TechniqueSheet } from "../../components/ExerciseMedia";
 import { PageHeader, Screen } from "../../components/Shell";
+import { useMe } from "../../lib/session";
 import { Badge, Button, Card, CenterSpinner, Chip, ErrorState, IconButton, NumberInput, SectionTitle, Sheet, cx, useToast } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { exerciseCues, exerciseName, formatRest, repsRange } from "../../lib/exercises";
@@ -195,6 +197,8 @@ function ExerciseCard({ sessionId, ex, onSetDone }: { sessionId: string; ex: Wor
   const weighted = Boolean(def?.weighted);
   const addSet = useAddSet();
   const [showCues, setShowCues] = useState(false);
+  const [technique, setTechnique] = useState(false);
+  const figure = useMe().exerciseFigure;
   const lastText = ex.last?.sets
     .filter((s) => s.completed)
     .map((s) => (time ? `${s.durationSec ?? 0} с` : s.weightKg ? `${fmt(s.weightKg, 1)}×${s.reps ?? 0}` : `${s.reps ?? 0}`))
@@ -202,13 +206,17 @@ function ExerciseCard({ sessionId, ex, onSetDone }: { sessionId: string; ex: Wor
 
   return (
     <Card testId="workout-exercise">
-      <button className="block w-full text-left" onClick={() => setShowCues((v) => !v)}>
-        <div className="text-[16px] font-bold leading-snug">{exerciseName(ex.exerciseId)}</div>
-        <div className="num mt-0.5 text-[12px] text-ink-3">
-          {t(time ? "workouts.setsSec" : "workouts.setsReps", { sets: ex.plan.sets, reps: repsRange(ex.plan.repsMin, ex.plan.repsMax) })} ·{" "}
-          {t("workouts.rest", { t: formatRest(ex.plan.restSec) })} · {t("workouts.rpe", { n: ex.plan.rpe })}
-        </div>
-      </button>
+      <div className="flex items-start gap-3">
+        <ExerciseThumb id={ex.exerciseId} figure={figure} onOpen={() => setTechnique(true)} />
+        <button className="block min-w-0 flex-1 text-left" onClick={() => setShowCues((v) => !v)}>
+          <div className="text-[16px] font-bold leading-snug">{exerciseName(ex.exerciseId)}</div>
+          <div className="num mt-0.5 text-[12px] text-ink-3">
+            {t(time ? "workouts.setsSec" : "workouts.setsReps", { sets: ex.plan.sets, reps: repsRange(ex.plan.repsMin, ex.plan.repsMax) })} ·{" "}
+            {t("workouts.rest", { t: formatRest(ex.plan.restSec) })} · {t("workouts.rpe", { n: ex.plan.rpe })}
+          </div>
+        </button>
+      </div>
+      <TechniqueSheet id={technique ? ex.exerciseId : null} onClose={() => setTechnique(false)} />
       {showCues && def && <p className="mt-2 rounded-xl bg-card-2 p-2.5 text-[13px] text-ink-2">{exerciseCues(def)}</p>}
       {ex.suggestion && <p className="mt-2 text-[12px] text-accent">{t(`workouts.suggestion.${ex.suggestion.reason}`)}</p>}
       {ex.last && lastText && (
