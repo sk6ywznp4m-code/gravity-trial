@@ -21,6 +21,7 @@ interface TgWebApp {
   setHeaderColor?(c: string): void;
   setBackgroundColor?(c: string): void;
   setBottomBarColor?(c: string): void;
+  openLink?(url: string, options?: { try_instant_view?: boolean }): void;
   onEvent(e: string, cb: () => void): void;
   offEvent(e: string, cb: () => void): void;
   BackButton: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void };
@@ -100,6 +101,16 @@ export function bindBackButton(onBack: (() => void) | null): () => void {
     app.BackButton.offClick(onBack);
     app.BackButton.hide();
   };
+}
+
+/** Открыть внешнюю ссылку: в Telegram — во встроенном браузере (с «быстрым просмотром», если он есть). */
+export function openExternal(url: string) {
+  const app = tg();
+  if (app?.openLink) {
+    app.openLink(url, { try_instant_view: true });
+    return;
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
 }
 
 export function systemTimeZone(): string {

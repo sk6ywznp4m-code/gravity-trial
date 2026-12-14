@@ -10,6 +10,7 @@ import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, cx } 
 import { fmt, formatDate, greetingKey, longToday, signed } from "../lib/format";
 import { useGoals, useHome } from "../lib/queries";
 import { RewardList } from "./goals/Goals";
+import { HomeNews } from "./News";
 import type { Route } from "../lib/router";
 import { useMe } from "../lib/session";
 
@@ -229,6 +230,8 @@ export function HomeScreen({ navigate }: { navigate: (r: Route) => void }) {
         </Card>
       </div>
       {data.metrics.weight7dAvg != null && <p className="mt-3 px-1 text-[12px] text-ink-3">{t("home.avg7", { v: fmt(data.metrics.weight7dAvg, 1) })}</p>}
+
+      <HomeNews onOpenAll={() => navigate("news")} />
     </Screen>
   );
 }

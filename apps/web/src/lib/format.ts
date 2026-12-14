@@ -28,3 +28,16 @@ export function greetingKey(date = new Date()): "morning" | "day" | "evening" | 
   if (h < 18) return "day";
   return "evening";
 }
+
+/** «5 минут назад», «3 часа назад», «вчера»; старше недели — дата. */
+export function timeAgo(isoDateTime: string, now = Date.now()): string {
+  const diff = Math.max(0, now - new Date(isoDateTime).getTime());
+  const rtf = new Intl.RelativeTimeFormat(loc(), { numeric: "auto" });
+  const min = Math.round(diff / 60_000);
+  if (min < 60) return rtf.format(-Math.max(1, min), "minute");
+  const h = Math.round(min / 60);
+  if (h < 24) return rtf.format(-h, "hour");
+  const d = Math.round(h / 24);
+  if (d < 7) return rtf.format(-d, "day");
+  return new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short" }).format(new Date(isoDateTime));
+}

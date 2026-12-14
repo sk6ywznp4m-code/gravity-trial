@@ -339,6 +339,33 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("reward-goal")).toHaveCount(0);
   });
 
+  test("новости: блок на главной, лента по темам, только на своём языке, видео во встроенном плеере", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/home");
+    const home = page.getByTestId("home-news");
+    await expect(home).toBeVisible();
+    await expect(home.getByTestId("news-item")).toHaveCount(3);
+    await page.getByTestId("home-news-all").click();
+
+    await expect(page.getByTestId("news-screen")).toBeVisible();
+    const items = page.getByTestId("news-item");
+    await expect(items).toHaveCount(4);
+    await page.getByTestId("news-topic-hockey").click();
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText("хоккейный клуб");
+    await page.getByTestId("news-topic-all").click();
+    await expect(items).toHaveCount(4);
+
+    await page.getByTestId("news-own-language").click();
+    await expect(items).toHaveCount(3);
+    await expect(page.getByText("Test video: squat technique")).toHaveCount(0);
+    await page.getByTestId("news-own-language").click();
+
+    await page.getByText("Test video: squat technique").click();
+    const video = page.getByTestId("news-video");
+    await expect(video).toBeVisible();
+    await expect(video.locator("iframe")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+  });
+
   test("подделанная initData отклоняется", async ({ page }) => {
     await page.route("https://telegram.org/**", (r) => r.fulfill({ body: "", contentType: "text/javascript" }));
     await page.addInitScript(() => {

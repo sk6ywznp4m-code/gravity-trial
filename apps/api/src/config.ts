@@ -70,6 +70,13 @@ const envSchema = z.object({
   AI_DAILY_LIMIT_COACH: z.coerce.number().int().min(0).default(30),
   AI_DAILY_LIMIT_RECOGNITION: z.coerce.number().int().min(0).default(20),
   AI_DAILY_LIMIT_TRANSCRIPTION: z.coerce.number().int().min(0).default(20),
+
+  // ── Лента новостей (этап 4г) ──
+  /** Читать открытые новостные ленты. Пусто — включено только в production (в тестах и DEV сеть не трогаем). */
+  NEWS_FETCH_ENABLED: z.enum(["true", "false", "1", "0", ""]).optional(),
+  NEWS_REFRESH_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+  /** Сколько дней хранить новости. */
+  NEWS_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(14),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -78,6 +85,8 @@ export type AppConfig = z.infer<typeof envSchema> & {
   aiProvider: "gemini" | "anthropic" | "openai" | "dev" | null;
   /** Кто расшифровывает голос; null — голосовой ввод выключен. */
   aiTranscriber: "gemini" | "groq" | "openai" | "dev" | null;
+  /** Обновлять ленту новостей в этом процессе. */
+  newsFetchEnabled: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -98,6 +107,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     devAuthAllowed: cfg.DEV_AUTH_ENABLED && cfg.NODE_ENV !== "production",
     aiProvider,
     aiTranscriber: resolveAiTranscriber(cfg, aiProvider),
+    newsFetchEnabled: cfg.NEWS_FETCH_ENABLED ? ["true", "1"].includes(cfg.NEWS_FETCH_ENABLED) : cfg.NODE_ENV === "production",
   };
 }
 

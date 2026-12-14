@@ -790,3 +790,26 @@ model GoalReward {
   @@unique([userId, kind, key])
   @@map("goal_rewards")
 }
+
+/// Новость из открытой RSS/Atom-ленты (этап 4г). Не персональные данные; хранится ограниченное время.
+model NewsItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  /// Идентификатор источника из списка в коде (services/news-sources.ts).
+  sourceId    String   @map("source_id")
+  sourceName  String   @map("source_name")
+  topic       String
+  /// article | video
+  kind        String   @default("article")
+  title       String
+  summary     String?
+  url         String   @unique
+  imageUrl    String?  @map("image_url")
+  videoId     String?  @map("video_id")
+  lang        String   @default("ru")
+  publishedAt DateTime @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([publishedAt])
+  @@index([topic, publishedAt])
+  @@map("news_items")
+}

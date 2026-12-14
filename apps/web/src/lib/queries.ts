@@ -36,8 +36,10 @@ import type {
   GoalsResponse,
   RewardClaimInput,
   Weekday,
+  NewsFilter,
+  NewsListDto,
 } from "@form/shared";
-import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, newIdempotencyKey } from "./api";
 
 export const queryClient = new QueryClient({
@@ -453,5 +455,20 @@ export function useClaimReward() {
       void qc.invalidateQueries({ queryKey: keys.goals });
       void qc.invalidateQueries({ queryKey: keys.home });
     },
+  });
+}
+
+/** Лента новостей: постранично, по теме; при ownLanguage — только на языке пользователя. */
+export function useNews(topic: NewsFilter, ownLanguage: boolean, limit = 15) {
+  return useInfiniteQuery({
+    queryKey: ["news", topic, ownLanguage, limit],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const qs = new URLSearchParams({ topic, limit: String(limit), ownLanguage: String(ownLanguage) });
+      if (pageParam) qs.set("before", pageParam);
+      return api<NewsListDto>(`/news?${qs.toString()}`);
+    },
+    getNextPageParam: (last) => last.nextCursor,
+    staleTime: 5 * 60_000,
   });
 }

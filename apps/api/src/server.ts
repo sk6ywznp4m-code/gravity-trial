@@ -4,6 +4,8 @@ import { loadConfig } from "./config.js";
 import { createDb } from "./db.js";
 import { geminiSelfTest } from "./lib/ai/gemini.js";
 import { geminiFallbacks } from "./lib/ai/index.js";
+import { refreshNews } from "./services/news.js";
+import { NEWS_SOURCES } from "./services/news-sources.js";
 import { seedReferenceFoods } from "./services/reference-foods.js";
 
 const config = loadConfig();
@@ -44,6 +46,25 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
 await app.listen({ port: config.PORT, host: config.HOST });
+
+// Лента новостей: первое обновление через 20 с после запуска, затем по расписанию. Итог по каждому источнику — в журнал.
+if (config.newsFetchEnabled) {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const results = await refreshNews(db, { sources: NEWS_SOURCES, retentionDays: config.NEWS_RETENTION_DAYS });
+      app.log.info({ sources: results, inserted: results.reduce((s, r) => s + r.inserted, 0) }, "news refresh");
+    } catch (err) {
+      app.log.warn({ err }, "news refresh failed");
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(() => void run(), 20_000).unref();
+  setInterval(() => void run(), config.NEWS_REFRESH_MINUTES * 60_000).unref();
+}
 
 // Самопроверка ИИ в фоне (не задерживает запуск): результат — в журнале, без ключа.
 if (config.aiProvider === "gemini" && config.AI_SELF_TEST) {
