@@ -147,6 +147,10 @@ export interface NewsSourceResult {
   kept: number;
   withImage: number;
   inserted: number;
+  /** Сколько новостей по темам (для проверки классификации по журналу). */
+  topics?: Partial<Record<NewsTopic, number>>;
+  /** Пара заголовков для проверки по журналу (публичные заголовки новостей). */
+  sample?: string[];
 }
 
 export interface RefreshOptions {
@@ -200,6 +204,9 @@ export async function refreshNews(db: Db, opts: RefreshOptions): Promise<NewsSou
           .slice(0, opts.perSource ?? 20);
         r.kept = rows.length;
         r.withImage = rows.filter((x) => x.d.imageUrl).length;
+        r.topics = {};
+        for (const x of rows) r.topics[x.topic] = (r.topics[x.topic] ?? 0) + 1;
+        r.sample = rows.slice(0, 2).map((x) => `[${x.topic}] ${x.d.title.slice(0, 80)}`);
         r.ok = true;
         if (rows.length) {
           const res = await db.newsItem.createMany({
