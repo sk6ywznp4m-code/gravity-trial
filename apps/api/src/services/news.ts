@@ -2,6 +2,7 @@ import {
   classifyNewsTopic,
   cleanNewsText,
   isBodyScienceText,
+  isLowValueNews,
   safeHttpsUrl,
   youtubeVideoId,
   type NewsItemDto,
@@ -134,6 +135,7 @@ export function parseFeed(xml: string): NewsDraft[] {
 /** Тема новости: фиксированная для ленты по виду спорта, по тексту — для общих лент. */
 export function newsTopicFor(source: NewsSource, d: Pick<NewsDraft, "title" | "summary">): NewsTopic | null {
   const t = `${d.title} ${d.summary ?? ""}`;
+  if (isLowValueNews(d.title)) return null;
   if (source.bodyOnly && !isBodyScienceText(t)) return null;
   return source.classify ? (classifyNewsTopic(t) ?? source.topic) : source.topic;
 }
@@ -161,6 +163,8 @@ export interface RefreshOptions {
   timeoutMs?: number;
   /** Сколько свежих новостей брать из одной ленты за раз. */
   perSource?: number;
+  /** Удалить новости источников, которых больше нет в списке (источник убрали — убираем и его новости). */
+  pruneUnknownSources?: boolean;
 }
 
 const MAX_FEED_BYTES = 3_000_000;
@@ -234,6 +238,17 @@ export async function refreshNews(db: Db, opts: RefreshOptions): Promise<NewsSou
     }),
   );
   await db.newsItem.deleteMany({ where: { publishedAt: { lt: oldest } } });
+  if (opts.pruneUnknownSources) {
+    await db.newsItem.deleteMany({ where: { sourceId: { notIn: opts.sources.map((s) => s.id) } } });
+    // Правила отбора могли измениться — убираем сохранённое ранее, что им больше не соответствует.
+    const byId = new Map(opts.sources.map((s) => [s.id, s]));
+    const stored = await db.newsItem.findMany({ select: { id: true, sourceId: true, title: true, summary: true } });
+    const stale = stored.filter((n) => {
+      const src = byId.get(n.sourceId);
+      return !src || newsTopicFor(src, n) === null;
+    });
+    if (stale.length) await db.newsItem.deleteMany({ where: { id: { in: stale.map((n) => n.id) } } });
+  }
   return results;
 }
 

@@ -105,7 +105,7 @@ const TOPIC_WORDS: [NewsTopic, string[]][] = [
   ["winter", ["биатлон", "biathlon", "лыж", "фигурн", "figure skat", "конькобеж", "сноуборд", "бобслей", "керлинг"]],
   ["running", ["легкая атлетик", "легкой атлетик", "легкоатлет", "athletics", "марафон", "marathon", "полумарафон", "забег", "бег$", "бегун", "бегом", "running", "runner", "трейлран", "ультрамарафон", "спринтер"]],
   ["fitness", ["фитнес", "fitness", "тренажер", "силовые", "силовых", "силовой трениров", "бодибилд", "bodybuild", "кроссфит", "crossfit", "пауэрлифт", "powerlift", "тяжелая атлетик", "тяжелой атлетик", "упражнени", "workout", "exercise", "strength training", "resistance training", "гипертроф", "hypertroph"]],
-  ["science", ["исследовани", "исследовател", "ученые", "ученых", "study", "studies", "research", "scientist", "метаболи", "metabol", "мышц", "muscle", "сон$", "сна$", "sleep", "питани", "nutrition", "diet", "диет", "белок", "белка$", "protein", "ожирени", "obesity", "сердц", "heart", "кардио", "cardio", "гормон", "hormone", "долголет", "longevity", "старени", "aging", "ageing", "vo2", "калори", "calori"]],
+  ["science", ["метаболи", "metabol", "мышц", "muscle", "сон$", "сна$", "недосып", "sleep", "питани", "nutrition", "diet", "диет", "белок", "белка$", "protein", "ожирени", "obesity", "сердц", "сердечн", "heart$", "cardiovascular", "гормон", "hormone", "долголет", "longevity", "старени", "aging", "ageing", "vo2", "калори", "calori", "диабет", "diabet", "холестерин", "cholesterol", "давлени", "blood pressure", "кишечник", "микробиом", "microbiome", "витамин", "vitamin", "похуд", "weight loss", "жиров", "body fat", "здоровь", "health"]],
 ];
 
 const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -122,6 +122,13 @@ export function classifyNewsTopic(text: string): NewsTopic | null {
   const s = text.toLowerCase().replace(/ё/g, "е");
   for (const [topic, re] of TOPIC_RES) if (re.test(s)) return topic;
   return null;
+}
+
+const LOW_VALUE = /(смотреть онлайн|онлайн[- ]трансляци|прямая трансляция|прямую трансляцию|где смотреть|прогноз (и ставк|на матч)|ставк[аи] на|букмекер|коэффициент[ы]? на|watch live|live stream|betting|odds)/i;
+
+/** Анонсы трансляций, прогнозы и ставки — в ленту не берём. */
+export function isLowValueNews(title: string): boolean {
+  return LOW_VALUE.test(title);
 }
 
 /** Есть ли в тексте тема тела и здоровья (фильтр для общих научных лент). */

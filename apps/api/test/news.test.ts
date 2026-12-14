@@ -19,6 +19,7 @@ const RSS = rss(`
 <item><title>Без ссылки</title><pubDate>${ago(3)}</pubDate></item>
 <item><title>Небезопасная ссылка</title><link>http://sport.example.com/news/3</link><pubDate>${ago(3)}</pubDate></item>
 <item><title>Старая новость про теннис</title><link>https://sport.example.com/news/old</link><pubDate>${ago(24 * 30)}</pubDate></item>
+<item><title>Оттава – Баффало: смотреть онлайн прямую трансляцию матча</title><link>https://sport.example.com/news/live</link><pubDate>${ago(1)}</pubDate></item>
 <item><title>Курс валют вырос</title><link>https://sport.example.com/news/4</link><media:thumbnail url="http://img.example.com/insecure.jpg"/><pubDate>${ago(4)}</pubDate></item>
 `);
 
@@ -53,11 +54,12 @@ describe("разбор лент", () => {
       "https://sport.example.com/news/1",
       "https://sport.example.com/news/2",
       "https://sport.example.com/news/old",
+      "https://sport.example.com/news/live",
       "https://sport.example.com/news/4",
     ]);
     expect(d[0]).toMatchObject({ title: "«Зенит» обыграл «Спартак» & вышел в лидеры", summary: "Матч завершился со счётом 2:1.", imageUrl: "https://img.example.com/1.jpg" });
     expect(d[1]!.imageUrl).toBe("https://img.example.com/2.jpg");
-    expect(d[3]!.imageUrl).toBeNull(); // http-картинка отброшена
+    expect(d[4]!.imageUrl).toBeNull(); // http-картинка отброшена
   });
 
   it("Atom YouTube: ролик, превью, описание", () => {
@@ -114,7 +116,7 @@ describe("обновление ленты и API", () => {
   it("сохраняет новое, пропускает дубликаты и устаревшее, сбой источника не мешает остальным", async () => {
     const r1 = await refreshNews(ctx.db, { sources, fetchImpl, now: NOW });
     const by = Object.fromEntries(r1.map((r) => [r.id, r]));
-    expect(by.sport).toMatchObject({ ok: true, parsed: 4, kept: 3, withImage: 2, inserted: 3 });
+    expect(by.sport).toMatchObject({ ok: true, parsed: 5, kept: 3, withImage: 2, inserted: 3 }); // трансляция отсеяна
     expect(by.video).toMatchObject({ ok: true, inserted: 1 });
     expect(by.science).toMatchObject({ ok: true, parsed: 2, kept: 1 });
     expect(by.down).toMatchObject({ ok: false, status: 503, inserted: 0 });
@@ -128,6 +130,16 @@ describe("обновление ленты и API", () => {
     // Устаревшие удаляются при следующем обновлении
     await refreshNews(ctx.db, { sources: [], fetchImpl, now: new Date(NOW.getTime() + 20 * 86_400_000) });
     expect(await ctx.db.newsItem.count()).toBe(0);
+    await refreshNews(ctx.db, { sources, fetchImpl, now: NOW });
+
+    // Убранный из списка источник — его новости удаляются
+    await refreshNews(ctx.db, { sources: sources.filter((s) => s.id !== "science"), fetchImpl, now: NOW, pruneUnknownSources: true });
+    expect(await ctx.db.newsItem.count({ where: { sourceId: "science" } })).toBe(0);
+    expect(await ctx.db.newsItem.count()).toBe(4);
+    // Сохранённая ранее новость, не проходящая новые правила, удаляется
+    await ctx.db.newsItem.create({ data: { sourceId: "sport", sourceName: "Тест", topic: "other", title: "Прогноз и ставки на матч", url: "https://sport.example.com/bet", publishedAt: NOW } });
+    await refreshNews(ctx.db, { sources: sources.filter((s) => s.id !== "science"), fetchImpl, now: NOW, pruneUnknownSources: true });
+    expect(await ctx.db.newsItem.count({ where: { url: "https://sport.example.com/bet" } })).toBe(0);
     await refreshNews(ctx.db, { sources, fetchImpl, now: NOW });
   });
 

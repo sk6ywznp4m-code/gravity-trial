@@ -37,13 +37,10 @@ export const NEWS_SOURCES: NewsSource[] = [
   { id: "championat-hockey", name: "Чемпионат", url: "https://www.championat.com/rss/news/hockey/", lang: "ru", kind: "article", topic: "hockey" },
   { id: "championat-tennis", name: "Чемпионат", url: "https://www.championat.com/rss/news/tennis/", lang: "ru", kind: "article", topic: "tennis" },
   { id: "championat-boxing", name: "Чемпионат", url: "https://www.championat.com/rss/news/boxing/", lang: "ru", kind: "article", topic: "combat" },
-  { id: "championat-athletic", name: "Чемпионат", url: "https://www.championat.com/rss/news/athletic/", lang: "ru", kind: "article", topic: "running" },
-  { id: "championat-running", name: "Чемпионат", url: "https://www.championat.com/rss/news/running/", lang: "ru", kind: "article", topic: "running" },
   { id: "championat-lifestyle", name: "Чемпионат", url: "https://www.championat.com/rss/news/lifestyle/", lang: "ru", kind: "article", topic: "fitness", classify: true },
   { id: "championat-biathlon", name: "Чемпионат", url: "https://www.championat.com/rss/news/biathlon/", lang: "ru", kind: "article", topic: "winter" },
   // Спорт — общие ленты (тема по тексту)
   { id: "sports-ru", name: "Sports.ru", url: "https://www.sports.ru/rss/all_news.xml", lang: "ru", kind: "article", topic: "other", classify: true },
-  { id: "ria-sport", name: "РИА Новости Спорт", url: "https://rsport.ria.ru/export/rss2/index.xml", lang: "ru", kind: "article", topic: "other", classify: true },
   { id: "sport-express", name: "Спорт-Экспресс", url: "https://www.sport-express.ru/services/materials/news/se/", lang: "ru", kind: "article", topic: "other", classify: true },
   // Наука о теле
   { id: "naked-science", name: "Naked Science", url: "https://naked-science.ru/feed", lang: "ru", kind: "article", topic: "science", classify: true, bodyOnly: true },

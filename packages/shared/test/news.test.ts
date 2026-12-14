@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyNewsTopic, cleanNewsText, isBodyScienceText, newsQuerySchema, safeHttpsUrl, youtubeVideoId } from "../src/news.js";
+import { classifyNewsTopic, cleanNewsText, isBodyScienceText, isLowValueNews, newsQuerySchema, safeHttpsUrl, youtubeVideoId } from "../src/news.js";
 
 describe("новости: тема по тексту", () => {
   it.each([
@@ -23,6 +23,14 @@ describe("новости: тема по тексту", () => {
     expect(classifyNewsTopic("Новый бегемот в зоопарке")).toBeNull();
     expect(isBodyScienceText("Астрономы нашли новую экзопланету")).toBe(false);
     expect(isBodyScienceText("Белок в рационе пожилых людей замедляет потерю мышц")).toBe(true);
+    expect(isBodyScienceText("Не сжигать, а перерабатывать: учёные из России разработали технологию переработки шин")).toBe(false);
+    expect(isBodyScienceText("Турбулентность вместо диффузии: учёные проследили динамику аэрозольного облака")).toBe(false);
+  });
+
+  it("трансляции и ставки отсеиваются", () => {
+    expect(isLowValueNews("Оттава – Баффало: смотреть онлайн прямую трансляцию матча")).toBe(true);
+    expect(isLowValueNews("Прогноз и ставки на матч «Зенит» — «Спартак»")).toBe(true);
+    expect(isLowValueNews("«Зенит» обыграл «Спартак»")).toBe(false);
   });
 });
 

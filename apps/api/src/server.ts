@@ -54,7 +54,7 @@ if (config.newsFetchEnabled) {
     if (running) return;
     running = true;
     try {
-      const results = await refreshNews(db, { sources: NEWS_SOURCES, retentionDays: config.NEWS_RETENTION_DAYS });
+      const results = await refreshNews(db, { sources: NEWS_SOURCES, retentionDays: config.NEWS_RETENTION_DAYS, pruneUnknownSources: true });
       app.log.info({ sources: results, inserted: results.reduce((s, r) => s + r.inserted, 0) }, "news refresh");
     } catch (err) {
       app.log.warn({ err }, "news refresh failed");
