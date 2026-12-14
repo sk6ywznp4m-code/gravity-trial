@@ -146,3 +146,55 @@ input[type="number"] {
   animation-duration: 0.001ms !important;
   transition-duration: 0.001ms !important;
 }
+
+/* ── Главная: сцена «путь к вершине» (GoalHero) ── */
+.hero-zoom {
+  animation: hero-zoom 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: 70% 30%;
+}
+@keyframes hero-zoom {
+  from { transform: scale(1.12); filter: brightness(0.6); }
+  to { transform: scale(1); filter: brightness(1); }
+}
+.hero-twinkle { animation: hero-twinkle 3s ease-in-out infinite; }
+@keyframes hero-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.95; }
+}
+.hero-aurora { animation: hero-aurora 14s ease-in-out infinite alternate; }
+@keyframes hero-aurora {
+  from { transform: translateX(-18px) scaleY(0.9); opacity: 0.35; }
+  to { transform: translateX(18px) scaleY(1.1); opacity: 0.6; }
+}
+.hero-fog { animation: hero-drift 18s ease-in-out infinite alternate; }
+.hero-fog2 { animation: hero-drift 24s ease-in-out infinite alternate-reverse; }
+@keyframes hero-drift {
+  from { transform: translateX(-30px); }
+  to { transform: translateX(30px); }
+}
+.hero-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-ring 1.8s ease-out infinite;
+}
+@keyframes hero-ring {
+  from { transform: scale(0.6); opacity: 0.9; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+.hero-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-ring 1.6s ease-out infinite;
+}
+.hero-wave {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: hero-wave 1.4s ease-in-out infinite;
+}
+@keyframes hero-wave {
+  0%, 100% { transform: skewY(0deg) scaleX(1); }
+  50% { transform: skewY(-6deg) scaleX(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-zoom, .hero-twinkle, .hero-aurora, .hero-fog, .hero-fog2, .hero-ring, .hero-pulse, .hero-wave { animation: none; }
+}

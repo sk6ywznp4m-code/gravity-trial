@@ -154,7 +154,8 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   `POST /v1/goals/rewards/claim`. Факт: вес — среднее за 7 дней из `body_measurements`, тренировки — завершённые `workout_sessions`,
   сила — лучший расчётный максимум (Эпли) из выполненных `workout_sets`. Данные здоровья — только при согласии `health_data`.
 - Mini App: `screens/goals/Goals.tsx` (цель, план/факт, краткосрочные цели, награды), `GoalNew.tsx` (срок → предложение →
-  подстройка → согласовать), `components/Celebration.tsx` (салют на canvas), карточка на главной.
+  подстройка → согласовать), `components/Celebration.tsx` (салют на canvas), на главной — `components/GoalHero.tsx`
+  (сцена «путь к вершине», SVG + CSS-анимации, отключаются настройкой и `prefers-reduced-motion`) и `ShortGoalRings.tsx`.
 
 ## Подсистемы, подготовленные к расширению
 

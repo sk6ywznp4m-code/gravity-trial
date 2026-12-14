@@ -284,7 +284,10 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
   test("цели: предложение на срок, согласование, план по этапам, награда с салютом", async ({ page }) => {
     await openAsTelegramUser(page, USER);
     await expect(page.getByTestId("home-goal")).toBeVisible();
+    await expect(page.getByTestId("goal-hero")).toBeVisible();
+    await expect(page.getByTestId("hero-me")).toBeAttached();
     await expect(page.getByTestId("home-short-goals")).toBeVisible();
+    await expect(page.getByTestId("ring-day")).toBeVisible();
     await page.getByTestId("home-goal").click();
     await expect(page.getByTestId("goal-empty")).toBeVisible();
     await page.getByTestId("goal-new").click();
