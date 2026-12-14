@@ -24,7 +24,7 @@ apps/
       routes/     HTTP-слой: валидация (zod), авторизация, коды ответов
       services/   бизнес-логика и работа с БД (без HTTP)
       lib/        проверка Telegram initData, ошибки, идемпотентность
-      data/       справочник продуктов (этап 1)
+      data/       справочник продуктов: базовый (этап 1) + сгенерированный из USDA SR28 (usda-foods.ts)
     test/       интеграционные тесты на реальной тестовой БД
   web/        React 19 + Vite 8 + Tailwind 4 + motion + Recharts + react-query + i18next
     src/screens/    экраны (онбординг, главная, питание, прогресс, настройки, заглушки этапов 2–3)
@@ -161,7 +161,12 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
 
 - **Уведомления:** Telegram — см. «Напоминания»; для APNs/FCM (мобильные приложения) — тот же расчёт из `packages/shared` и та же таблица `notification_deliveries` с другим `channel`.
 - **Хранилище файлов:** фото еды не хранятся; для фото прогресса тела (этап 4) — адаптер S3-совместимого хранилища.
-- **Внешние базы продуктов:** `food_products.source` / `external_key` / `is_verified` — готовы к USDA и Open Food Facts.
+- **Внешние базы продуктов:** `food_products.source` / `external_key` / `is_verified`. USDA SR28 подключена офлайн:
+  `apps/api/scripts/usda/catalog.txt` (номер NDB → русское название, синонимы, состояние, выход) → генератор → `src/data/usda-foods.ts`
+  (ключи `usda:*`, блюда по рецептам `dish:*`), загрузка при старте (`seedReferenceFoods`, только новые/изменённые). Open Food Facts — позже.
+- **Сопоставление еды** — `packages/shared/src/food-match.ts`: поисковый текст «название | англ. | синонимы # уточнения»,
+  оценка по словам с учётом окончаний, слова состояния необязательны; `rankFoodCandidates` — общий для распознавания и поиска.
+  Составное блюдо: ИИ даёт `components` (ингредиенты и граммы), код считает ценность по справочнику (`basis: "components"`).
 - **ИИ (этап 2):** интерфейс `AiProvider` (`apps/api/src/lib/ai`) — `parseFood`, `chat`, `transcribe?`; адаптеры Google Gemini
   (`gemini.ts`, REST generateContent, схема ответа без nullable-типов, повтор с базовыми настройками при 400), Anthropic Claude
   (`anthropic.ts`, официальный SDK, структурированный вывод), OpenAI (fetch, строгий JSON Schema), расшифровка через Groq/OpenAI

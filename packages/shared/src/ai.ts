@@ -10,6 +10,15 @@ import { isoDate } from "./schemas.js";
 import type { Nutrients } from "./portions.js";
 
 /** Ответ модели при разборе еды (фото / текст / расшифровка голоса). */
+/** Ингредиент составного блюда: по ним код считает ценность блюда из справочника. */
+export const aiFoodComponentSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  nameEn: z.string().trim().max(120).nullish(),
+  grams: z.number().positive().max(3000),
+  weightState: z.enum(WEIGHT_STATES).default("cooked"),
+});
+export type AiFoodComponent = z.infer<typeof aiFoodComponentSchema>;
+
 export const aiFoodItemSchema = z.object({
   /** Название по-русски или на языке пользователя, без бренда, как в справочнике («гречка варёная»). */
   name: z.string().trim().min(1).max(120),
@@ -24,6 +33,8 @@ export const aiFoodItemSchema = z.object({
   per100g: z
     .object({ kcal: z.number().min(0).max(950), proteinG: z.number().min(0).max(100), fatG: z.number().min(0).max(100), carbsG: z.number().min(0).max(100) })
     .nullish(),
+  /** Для составного блюда (паста карбонара, плов, бургер) — основные ингредиенты с граммами в этой порции. */
+  components: z.array(aiFoodComponentSchema).max(12).nullish(),
 });
 export type AiFoodItem = z.infer<typeof aiFoodItemSchema>;
 
@@ -92,6 +103,13 @@ export interface RecognitionItemDto {
   confidence: number;
   /** Найденный продукт справочника (или собственный продукт пользователя). */
   match: { foodId: string; name: string; source: string } | null;
+  /**
+   * Откуда ценность: food — продукт справочника, components — посчитано кодом по ингредиентам из справочника,
+   * ai_estimate — оценка ИИ (продукта нет в справочнике), null — данных нет.
+   */
+  basis: "food" | "components" | "ai_estimate" | null;
+  /** Ингредиенты, по которым посчитано блюдо (basis = components). */
+  components: { name: string; grams: number }[] | null;
   per100g: Nutrients | null;
   /** Посчитано кодом для текущей граммовки. null — нет данных, нужен ручной ввод. */
   nutrients: Nutrients | null;

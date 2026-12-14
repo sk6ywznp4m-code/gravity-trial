@@ -1,5 +1,8 @@
 import {
+  foodQueryStems,
   gramsInProductBasis,
+  rankFoodCandidates,
+  type AiFoodComponent,
   isPlausiblePer100,
   nutrientsForPortion,
   sumNutrients,
@@ -20,7 +23,7 @@ import { AppError, notFound } from "../lib/errors.js";
 import { recordActivity } from "./activity.js";
 import { recordUsage } from "./ai-usage.js";
 import { ensureMeal, itemToDto } from "./diary.js";
-import { normalizeSearch, visibleFoodsWhere } from "./foods.js";
+import { visibleFoodsWhere } from "./foods.js";
 import { eatenAtUtc } from "./time.js";
 
 /** Позиция черновика в БД: результат ИИ + найденный продукт (значения на 100 г — снимок). */
@@ -33,67 +36,64 @@ interface StoredItem {
   confidence: number;
   match: { foodId: string; name: string; source: string; state: WeightState; cookedYield: number | null } | null;
   per100g: Nutrients | null;
-  /** Откуда значения на 100 г: справочник или оценка ИИ. */
-  per100Source: "food" | "ai_estimate" | null;
+  /** Откуда значения на 100 г: справочник, расчёт по ингредиентам или оценка ИИ. */
+  per100Source: "food" | "components" | "ai_estimate" | null;
+  /** Ингредиенты из справочника, по которым посчитано блюдо. */
+  components?: { name: string; grams: number }[] | null;
 }
 
 type FoodRow = Prisma.FoodProductGetPayload<object>;
 
-/** Совместимо ли состояние продукта с состоянием порции (иначе сырое и варёное перепутаются). */
-function stateCompatible(f: FoodRow, state: WeightState): boolean {
-  return f.state === state || f.state === "as_sold" || state === "as_sold" || (f.cookedYield != null && f.cookedYield > 0);
+/** Минимальная доля совпавших слов названия для «частичного» совпадения. */
+const PARTIAL_COVERAGE = 0.5;
+/** Частичное совпадение принимается, если его калорийность близка к оценке ИИ (±30 %). */
+const PARTIAL_KCAL_TOLERANCE = 0.3;
+/** Блюдо считается по составу, если в справочнике нашлись ингредиенты на ≥ 80 % массы. */
+const COMPONENTS_MIN_SHARE = 0.8;
+
+/** Поиск продукта в справочнике и собственных продуктах пользователя: лучшее совпадение и его полнота. */
+export async function matchFood(
+  db: Db,
+  userId: string,
+  item: Pick<AiFoodItem, "name" | "nameEn" | "weightState">,
+): Promise<{ food: FoodRow; coverage: number } | null> {
+  const stems = [...foodQueryStems(item.name), ...(item.nameEn ? foodQueryStems(item.nameEn) : [])];
+  if (!stems.length) return null;
+  const rows = await db.foodProduct.findMany({
+    where: { ...visibleFoodsWhere(userId), OR: stems.map((t) => ({ searchText: { contains: t } })) },
+    take: 500,
+  });
+  const best = rankFoodCandidates(rows, item)[0];
+  return best ? { food: best.item, coverage: best.coverage } : null;
 }
 
-interface SearchVariant {
-  terms: string[];
-  /** Термы — отсечённые основы слов: слово продукта должно отличаться от основы только окончанием. */
-  stemmed: boolean;
+const foodPer100 = (f: FoodRow): Nutrients => ({ kcal: f.kcal100, proteinG: f.protein100, fatG: f.fat100, carbsG: f.carbs100 });
+
+/** Ценность продукта для порции в заданном состоянии (сырое ↔ готовое пересчитывается по выходу). */
+function foodNutrients(f: FoodRow, grams: number, state: WeightState): Nutrients {
+  return nutrientsForPortion(foodPer100(f), gramsInProductBasis(grams, state, f.state as WeightState, f.cookedYield));
 }
 
-/** Варианты поиска: полное название → без последних слов → без окончаний → английское название. */
-function searchVariants(item: AiFoodItem): SearchVariant[] {
-  const out: SearchVariant[] = [];
-  const seen = new Set<string>();
-  const push = (terms: string[], stemmed: boolean) => {
-    const key = `${stemmed}:${terms.join(" ")}`;
-    if (terms.length && !seen.has(key)) {
-      seen.add(key);
-      out.push({ terms, stemmed });
-    }
-  };
-  const words = normalizeSearch(item.name).split(" ").filter((w) => w.length > 1);
-  for (let n = words.length; n >= 1; n--) push(words.slice(0, n), false);
-  // Грубое отсечение окончаний («гречки» → «греч», «грудку» → «груд»), если точного совпадения нет.
-  const stems = words.map((w) => (w.length > 5 ? w.slice(0, -2) : w.length > 3 ? w.slice(0, -1) : w));
-  for (let n = stems.length; n >= 1; n--) push(stems.slice(0, n), true);
-  if (item.nameEn) push(normalizeSearch(item.nameEn).split(" ").filter(Boolean), false);
-  return out;
-}
-
-/** Для основы: в названии есть слово, которое начинается с основы и длиннее её не больше чем на 3 буквы (окончание). */
-function stemMatches(searchText: string, stem: string): boolean {
-  return searchText.split(/\s+/).some((w) => w.startsWith(stem) && w.length <= stem.length + 3);
-}
-
-/** Поиск продукта в справочнике и собственных продуктах пользователя. */
-export async function matchFood(db: Db, userId: string, item: AiFoodItem): Promise<FoodRow | null> {
-  for (const { terms, stemmed } of searchVariants(item)) {
-    let rows = await db.foodProduct.findMany({
-      where: { ...visibleFoodsWhere(userId), AND: terms.map((t) => ({ searchText: { contains: t } })) },
-      take: 20,
-    });
-    if (stemmed) rows = rows.filter((f) => terms.every((t) => stemMatches(f.searchText, t)));
-    if (!rows.length) continue;
-    // Свои продукты → совпадение состояния → название начинается с запроса → короче.
-    rows.sort((a, b) => {
-      const score = (f: FoodRow) =>
-        (f.ownerId ? -8 : 0) + (f.state === item.weightState ? -4 : 0) + (f.searchText.startsWith(terms[0]!) ? -2 : 0);
-      return score(a) - score(b) || a.nameRu.length - b.nameRu.length;
-    });
-    const best = rows.find((f) => stateCompatible(f, item.weightState));
-    if (best) return best;
+/** Блюдо по составу: каждый ингредиент ищется в справочнике, ценность считает код. */
+async function componentsPer100(
+  db: Db,
+  userId: string,
+  components: AiFoodComponent[],
+): Promise<{ per100g: Nutrients; parts: { name: string; grams: number }[] } | null> {
+  const total = components.reduce((a, c) => a + c.grams, 0);
+  if (!total) return null;
+  const found: Nutrients[] = [];
+  const parts: { name: string; grams: number }[] = [];
+  let matchedGrams = 0;
+  for (const c of components) {
+    const m = await matchFood(db, userId, c);
+    if (!m || m.coverage < 1) continue;
+    found.push(foodNutrients(m.food, c.grams, c.weightState));
+    parts.push({ name: m.food.nameRu, grams: Math.round(c.grams) });
+    matchedGrams += c.grams;
   }
-  return null;
+  if (matchedGrams < total * COMPONENTS_MIN_SHARE) return null;
+  return { per100g: nutrientsForPortion(sumNutrients(found), 10_000 / matchedGrams), parts };
 }
 
 function nutrientsFor(item: Pick<StoredItem, "per100g" | "per100Source" | "match">, grams: number, state: WeightState): Nutrients | null {
@@ -110,6 +110,8 @@ function toItemDto(s: StoredItem, kind: RecognitionKind): RecognitionItemDto {
     weightState: s.weightState,
     confidence: s.confidence,
     match: s.match ? { foodId: s.match.foodId, name: s.match.name, source: s.match.source } : null,
+    basis: s.per100g ? s.per100Source : null,
+    components: s.per100Source === "components" ? (s.components ?? null) : null,
     per100g: s.per100g,
     nutrients: nutrientsFor(s, s.grams, s.weightState),
     // Фото и голос — всегда оценка; текст точен, только если вес назван явно и продукт найден.
@@ -144,8 +146,16 @@ export async function createRecognition(
   const { result, usage } = await ai.parseFood({ text: input.text, imageDataUrl: input.imageDataUrl, locale: input.locale });
   const stored: StoredItem[] = [];
   for (const [index, it] of result.items.entries()) {
-    const food = await matchFood(db, userId, it);
     const aiPer100 = it.per100g && isPlausiblePer100(it.per100g) ? it.per100g : null;
+    const m = await matchFood(db, userId, it);
+    // 1) точное совпадение со справочником; 2) блюдо по ингредиентам; 3) частичное совпадение, если оно
+    // похоже на оценку ИИ по калорийности; 4) оценка ИИ; 5) частичное совпадение, если оценки нет.
+    let food: FoodRow | null = m && m.coverage >= 1 ? m.food : null;
+    const comp = !food && it.components?.length ? await componentsPer100(db, userId, it.components) : null;
+    if (!food && !comp && m && m.coverage >= PARTIAL_COVERAGE) {
+      const kcal = foodNutrients(m.food, 100, it.weightState).kcal;
+      if (!aiPer100 || Math.abs(kcal - aiPer100.kcal) <= Math.max(25, aiPer100.kcal * PARTIAL_KCAL_TOLERANCE)) food = m.food;
+    }
     stored.push({
       index,
       name: it.name,
@@ -156,8 +166,9 @@ export async function createRecognition(
       match: food
         ? { foodId: food.id, name: food.brand ? `${food.nameRu} (${food.brand})` : food.nameRu, source: food.source, state: food.state as WeightState, cookedYield: food.cookedYield }
         : null,
-      per100g: food ? { kcal: food.kcal100, proteinG: food.protein100, fatG: food.fat100, carbsG: food.carbs100 } : aiPer100,
-      per100Source: food ? "food" : aiPer100 ? "ai_estimate" : null,
+      per100g: food ? foodPer100(food) : comp ? comp.per100g : aiPer100,
+      per100Source: food ? "food" : comp ? "components" : aiPer100 ? "ai_estimate" : null,
+      components: comp?.parts ?? null,
     });
   }
   const row = await db.foodRecognition.create({
@@ -232,9 +243,12 @@ export async function confirmRecognition(
           carbs100: s.per100g!.carbsG,
           productState: fromFood ? s.match!.state : state,
           cookedYield: fromFood ? s.match!.cookedYield : null,
-          source: fromFood ? (s.match!.source as FoodRow["source"]) : "ai_estimate",
+          // Блюдо по составу посчитано кодом из справочника; иначе — оценка ИИ.
+          source: fromFood ? (s.match!.source as FoodRow["source"]) : s.per100Source === "components" ? "reference" : "ai_estimate",
           isApproximate: toItemDto({ ...s, grams: c.grams, weightState: state }, r.kind as RecognitionKind).isApproximate,
-          note: r.kind === "photo" ? "Распознано по фото" : r.kind === "voice" ? "Распознано по голосу" : "Распознано по описанию",
+          note:
+            (r.kind === "photo" ? "Распознано по фото" : r.kind === "voice" ? "Распознано по голосу" : "Распознано по описанию") +
+            (s.per100Source === "components" && s.components?.length ? `; по составу: ${s.components.map((x) => `${x.name} ${x.grams} г`).join(", ")}` : ""),
         },
       });
       created.push(itemToDto(item, input.mealType as MealType, u.timeZone));

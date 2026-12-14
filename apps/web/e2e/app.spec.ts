@@ -176,13 +176,16 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
       const r = await fetch("/v1/recognitions/text", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${sessionStorage.getItem("form.token")}` },
-        body: JSON.stringify({ text: "банан" }),
+        body: JSON.stringify({ text: "банан; паста по-домашнему 300 г (спагетти 220 г + бекон 30 г + пармезан 20 г)" }),
       });
       return ((await r.json()) as { recognition: { id: string } }).recognition.id;
     });
     await page.goto(`/?recognition=${id}#/nutrition`);
     await expect(page.getByTestId("recognition-sheet")).toBeVisible();
-    await expect(page.getByTestId("recognition-item")).toContainText("Банан");
+    await expect(page.getByTestId("recognition-item").first()).toContainText("Банан");
+    // Блюдо не из справочника посчитано по ингредиентам из справочника — состав виден
+    await expect(page.getByTestId("recognition-item").nth(1)).toContainText("по составу из справочника");
+    await expect(page.getByTestId("recognition-components-1")).toContainText("Паста");
     expect(page.url()).not.toContain("recognition=");
   });
 

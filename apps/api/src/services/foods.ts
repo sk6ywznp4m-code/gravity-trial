@@ -1,15 +1,13 @@
-import type { CustomFoodInput, FoodDto, NutritionSource, WeightState } from "@form/shared";
+import { buildFoodSearchText, foodMatchScore, normalizeFoodText, type CustomFoodInput, type FoodDto, type NutritionSource, type WeightState } from "@form/shared";
 import type { Db, Prisma } from "../db.js";
 import { notFound } from "../lib/errors.js";
 
 type FoodRow = Prisma.FoodProductGetPayload<object>;
 
-export function normalizeSearch(s: string): string {
-  return s.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-}
+export const normalizeSearch = normalizeFoodText;
 
-export function foodSearchText(f: { nameRu: string; nameEn?: string | null; brand?: string | null }): string {
-  return normalizeSearch([f.nameRu, f.nameEn ?? "", f.brand ?? ""].join(" "));
+export function foodSearchText(f: { nameRu: string; nameEn?: string | null; brand?: string | null; aliases?: readonly string[] }): string {
+  return buildFoodSearchText(f);
 }
 
 export function foodToDto(f: FoodRow, favoriteIds: Set<string>): FoodDto {
@@ -45,14 +43,11 @@ export async function searchFoods(db: Db, userId: string, q: string, limit: numb
     ...visibleFoodsWhere(userId),
     ...(isBarcode ? { barcode: q.trim() } : { AND: terms.map((t) => ({ searchText: { contains: t } })) }),
   };
-  const [rows, favs] = await Promise.all([db.foodProduct.findMany({ where, take: limit * 3 }), favoriteSet(db, userId)]);
-  const first = terms[0] ?? "";
-  // Ранжирование: свои → избранные → начинается с запроса → короче название.
-  rows.sort((a, b) => {
-    const score = (f: FoodRow) =>
-      (f.ownerId ? -4 : 0) + (favs.has(f.id) ? -2 : 0) + (f.searchText.startsWith(first) ? -1 : 0);
-    return score(a) - score(b) || a.nameRu.length - b.nameRu.length;
-  });
+  const [rows, favs] = await Promise.all([db.foodProduct.findMany({ where, take: 300 }), favoriteSet(db, userId)]);
+  // Ранжирование: свои → избранные → лучше совпадает с запросом → короче название.
+  const score = (f: FoodRow) => (f.ownerId ? 4 : 0) + (favs.has(f.id) ? 2 : 0) + (isBarcode ? 0 : foodMatchScore(q, f.searchText).score);
+  const scores = new Map(rows.map((r) => [r.id, score(r)]));
+  rows.sort((a, b) => scores.get(b.id)! - scores.get(a.id)! || a.nameRu.length - b.nameRu.length);
   return rows.slice(0, limit).map((r) => foodToDto(r, favs));
 }
 

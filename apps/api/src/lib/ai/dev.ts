@@ -8,18 +8,32 @@ import type { AiProvider } from "./provider.js";
  */
 const usage = { model: "dev-stub", inputTokens: 0, outputTokens: 0 };
 
-/** Разбор строки вида «200 г гречки, куриная грудка 150г и яблоко». */
+const GRAMS_RE = /(\d+(?:[.,]\d+)?)\s*(?:граммов|грамма|грамм|гр|г|мл|ml|g)(?![a-zа-яё])\.?/i;
+
+function nameAndGrams(part: string): { name: string; grams: number; explicit: boolean } {
+  const m = part.match(GRAMS_RE);
+  const grams = m ? Number(m[1]!.replace(",", ".")) : 150;
+  const name = (m ? part.replace(m[0], "") : part).replace(/\s+/g, " ").trim().toLowerCase() || part.toLowerCase();
+  return { name, grams: Math.min(Math.max(grams, 1), 3000), explicit: Boolean(m) };
+}
+
+/**
+ * Разбор строки вида «200 г гречки, куриная грудка 150г и яблоко».
+ * Состав блюда — в скобках через «+»: «паста 300 г (спагетти 200 г + бекон 30 г)».
+ */
 export function devParseText(text: string): AiFoodItem[] {
   return text
-    .split(/,|;|\n|\s+и\s+|\s+плюс\s+|\s+and\s+/i)
+    .split(/,(?![^(]*\))|;|\n|\s+и\s+(?![^(]*\))|\s+плюс\s+|\s+and\s+/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 1)
     .slice(0, 15)
     .map((part) => {
-      const m = part.match(/(\d+(?:[.,]\d+)?)\s*(?:граммов|грамма|грамм|гр|г|мл|ml|g)(?![a-zа-яё])\.?/i);
-      const grams = m ? Number(m[1]!.replace(",", ".")) : 150;
-      const name = (m ? part.replace(m[0], "") : part).replace(/\s+/g, " ").trim().toLowerCase() || part.toLowerCase();
-      return { name, nameEn: null, grams: Math.min(Math.max(grams, 1), 3000), gramsExplicit: Boolean(m), weightState: "as_sold" as const, confidence: 0.5, per100g: null };
+      const inner = part.match(/\(([^)]*)\)/);
+      const { name, grams, explicit } = nameAndGrams(inner ? part.replace(inner[0], " ") : part);
+      const components = inner
+        ? inner[1]!.split("+").map((c) => nameAndGrams(c)).map((c) => ({ name: c.name, nameEn: null, grams: c.grams, weightState: "cooked" as const }))
+        : null;
+      return { name, nameEn: null, grams, gramsExplicit: explicit, weightState: "as_sold" as const, confidence: 0.5, per100g: null, components };
     });
 }
 

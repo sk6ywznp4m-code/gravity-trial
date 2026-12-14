@@ -96,6 +96,43 @@ describe("распознавание еды", () => {
     expect(names[1]).toMatch(/^Куриная грудка/);
   });
 
+  it("стейк, креветки и паста находятся в расширенном справочнике", async () => {
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(token), payload: { text: "стейк рибай 250 г, креветки 150 г, спагетти 200 г" } });
+    const items = r.json().recognition.items as RecognitionDto["items"];
+    expect(items.map((i) => i.match?.name)).toEqual([expect.stringMatching(/^Стейк рибай/), expect.stringMatching(/^Креветки/), expect.stringMatching(/^Паста/)]);
+    expect(items.every((i) => i.basis === "food" && i.nutrients !== null)).toBe(true);
+  });
+
+  it("блюдо не из справочника считается кодом по ингредиентам и сохраняется с составом", async () => {
+    const text = "паста по-домашнему 300 г (спагетти 200 г + бекон 30 г + пармезан 20 г + сливки 50 г)";
+    const r = await ctx.app.inject({ method: "POST", url: "/v1/recognitions/text", headers: auth(token), payload: { text } });
+    const rec2 = r.json().recognition as RecognitionDto;
+    const item = rec2.items[0]!;
+    expect(item.basis).toBe("components");
+    expect(item.match).toBeNull();
+    expect(item.components?.map((c) => c.grams)).toEqual([200, 30, 20, 50]);
+    expect(item.components?.[0]?.name).toMatch(/^Паста/);
+    expect(item.isApproximate).toBe(true);
+    // Ценность на 100 г — сумма ингредиентов из справочника, делённая на их массу; порция считается кодом.
+    const foods = await ctx.db.foodProduct.findMany({ where: { nameRu: { in: item.components!.map((c) => c.name) } } });
+    const kcal = item.components!.reduce((a, c) => a + (foods.find((f) => f.nameRu === c.name)!.kcal100 * c.grams) / 100, 0);
+    expect(item.per100g!.kcal).toBeCloseTo((kcal / 300) * 100, 0);
+    expect(item.nutrients!.kcal).toBeCloseTo(kcal, -1);
+
+    const c = await ctx.app.inject({
+      method: "POST",
+      url: `/v1/recognitions/${rec2.id}/confirm`,
+      headers: auth(token),
+      payload: { date: today(), mealType: "dinner", items: [{ index: 0, grams: 300, include: true }] },
+    });
+    expect(c.statusCode).toBe(200);
+    const saved = await ctx.db.mealItem.findFirstOrThrow({ where: { name: "паста по-домашнему" } });
+    expect(saved.source).toBe("reference");
+    expect(saved.note).toContain("по составу");
+    expect(saved.isApproximate).toBe(true);
+    await ctx.db.mealItem.deleteMany({ where: { id: saved.id } });
+  });
+
   it("подтверждение с исправленными граммами пишет в дневник один раз", async () => {
     const body = {
       date: today(),

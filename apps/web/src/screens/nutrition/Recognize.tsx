@@ -135,7 +135,7 @@ function ItemRow({
             {!usable ? (
               <Badge tone="warn">{t("recognize.noData")}</Badge>
             ) : (
-              <span>{item.match ? t("recognize.fromDb") : t("recognize.aiEstimate")}</span>
+              <span>{item.basis === "components" ? t("recognize.fromComponents") : item.match ? t("recognize.fromDb") : t("recognize.aiEstimate")}</span>
             )}
             {item.isApproximate && usable && <Badge tone="warn">≈</Badge>}
             {item.confidence < 0.5 && <Badge>{t("recognize.confidenceLow")}</Badge>}
@@ -146,6 +146,11 @@ function ItemRow({
           <NumberInput value={grams} onChange={onGrams} unit={t("common.g")} min={1} max={3000} testId={`recognition-grams-${item.index}`} />
         </div>
       </div>
+      {item.components && item.components.length > 0 && (
+        <div className="mt-1.5 pl-9 text-[11px] leading-snug text-ink-3" data-testid={`recognition-components-${item.index}`}>
+          {item.components.map((c) => `${c.name} ${c.grams} ${t("common.g")}`).join(" · ")}
+        </div>
+      )}
       {n && include && (
         <div className="mt-2 flex items-center justify-between pl-9 text-[12px]">
           <span className="num font-semibold">

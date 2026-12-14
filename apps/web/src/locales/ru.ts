@@ -452,6 +452,7 @@ const ru = {
     discard: "Отменить",
     fromDb: "по справочнику",
     aiEstimate: "оценка ИИ",
+    fromComponents: "по составу из справочника",
     noData: "нет данных — добавьте вручную",
     confidenceLow: "не уверен",
     alreadyResolved: "Этот черновик уже обработан",

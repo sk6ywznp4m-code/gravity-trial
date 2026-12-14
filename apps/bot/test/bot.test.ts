@@ -33,6 +33,8 @@ const RECOGNITION: RecognitionDto = {
       weightState: "cooked",
       confidence: 0.8,
       match: null,
+      basis: "ai_estimate",
+      components: null,
       per100g: { kcal: 110, proteinG: 4, fatG: 1, carbsG: 21 },
       nutrients: { kcal: 198, proteinG: 7.2, fatG: 1.8, carbsG: 37.8 },
       isApproximate: true,

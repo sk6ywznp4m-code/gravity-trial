@@ -447,6 +447,7 @@ const en: Messages = {
     discard: "Discard",
     fromDb: "from database",
     aiEstimate: "AI estimate",
+    fromComponents: "by ingredients from database",
     noData: "no data — add manually",
     confidenceLow: "unsure",
     alreadyResolved: "This draft was already handled",
