@@ -1,13 +1,13 @@
-import { getExercise, type WorkoutProgramDto } from "@form/shared";
-import { AlertTriangle, ChevronRight, Dumbbell, History, RefreshCw, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { getExercise, WEEKDAYS, type Weekday, type WorkoutProgramDto } from "@form/shared";
+import { AlertTriangle, CalendarDays, ChevronRight, Dumbbell, History, RefreshCw, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageHeader, Screen } from "../../components/Shell";
-import { Badge, Button, Card, CenterSpinner, ErrorState, SectionTitle, Sheet, Spinner, useToast } from "../../components/ui";
+import { Badge, Button, Card, CenterSpinner, cx, ErrorState, SectionTitle, Sheet, Spinner, useToast } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { exerciseName, formatRest, repsRange } from "../../lib/exercises";
 import { fmt, formatDate } from "../../lib/format";
-import { useAlternatives, useRegenerateProgram, useReplaceExercise, useStartWorkout, useWorkoutHistory, useWorkoutProgram } from "../../lib/queries";
+import { useAlternatives, useRegenerateProgram, useSetSchedule, useReplaceExercise, useStartWorkout, useWorkoutHistory, useWorkoutProgram } from "../../lib/queries";
 import type { Route } from "../../lib/router";
 
 /** «Сегодня» или «чт, 17 дек.» */
@@ -56,6 +56,7 @@ function ProgramView({ program: p, navigate }: { program: WorkoutProgramDto; nav
   const start = useStartWorkout();
   const regenerate = useRegenerateProgram();
   const [swap, setSwap] = useState<{ dayKey: string; index: number; exerciseId: string } | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const next = p.next;
 
   const begin = async () => {
@@ -118,14 +119,23 @@ function ProgramView({ program: p, navigate }: { program: WorkoutProgramDto; nav
       {p.maxRpe < 9 && <p className="mt-2 px-1 text-[12px] text-ink-3">{t("workouts.maxRpe", { n: p.maxRpe })}</p>}
       {!p.healthAware && <p className="mt-2 px-1 text-[12px] text-ink-3">{t("workouts.notHealthAware")}</p>}
 
-      <SectionTitle>{t("workouts.schedule")}</SectionTitle>
-      <div className="flex flex-wrap gap-2">
+      <SectionTitle
+        action={
+          <button onClick={() => setScheduleOpen(true)} className="flex items-center gap-1 text-[14px] font-semibold text-accent" data-testid="edit-schedule">
+            <CalendarDays className="size-4" />
+            {t("workouts.scheduleEdit")}
+          </button>
+        }
+      >
+        {t("workouts.schedule")}
+      </SectionTitle>
+      <button className="flex w-full flex-wrap gap-2 text-left" onClick={() => setScheduleOpen(true)} data-testid="program-schedule">
         {p.schedule.map((d) => (
           <span key={d} className="rounded-full bg-card px-3.5 py-1.5 text-[13px] font-semibold">
             {t(`days.${d}`)}
           </span>
         ))}
-      </div>
+      </button>
 
       <SectionTitle
         action={p.customized ? <Badge>{t("workouts.customized")}</Badge> : undefined}
@@ -190,7 +200,73 @@ function ProgramView({ program: p, navigate }: { program: WorkoutProgramDto; nav
       <HistoryList />
 
       <SwapSheet target={swap} onClose={() => setSwap(null)} />
+      <ScheduleSheet open={scheduleOpen} program={p} onClose={() => setScheduleOpen(false)} />
     </>
+  );
+}
+
+function ScheduleSheet({ open, program, onClose }: { open: boolean; program: WorkoutProgramDto; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useSetSchedule();
+  const [days, setDays] = useState<Weekday[]>(program.schedule);
+  useEffect(() => {
+    if (open) setDays(program.schedule);
+  }, [open, program.schedule]);
+  const toggle = (d: Weekday) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : WEEKDAYS.filter((x) => x === d || cur.includes(x))));
+  const from = program.schedule.length;
+  const changed = days.length !== from || days.some((d) => !program.schedule.includes(d));
+  const onSave = async () => {
+    try {
+      await save.mutateAsync(days);
+      toast(t("workouts.scheduleSaved"));
+      onClose();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t("common.error"), "error");
+    }
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title={t("workouts.scheduleTitle")} testId="schedule-sheet">
+      <p className="text-[14px] leading-snug text-ink-2">{t("workouts.scheduleHint")}</p>
+      <div className="mt-4 grid grid-cols-7 gap-1.5">
+        {WEEKDAYS.map((d) => {
+          const on = days.includes(d);
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={on}
+              data-testid={`schedule-day-${d}`}
+              onClick={() => toggle(d)}
+              className={cx(
+                "h-12 rounded-2xl border text-[14px] font-semibold transition active:scale-95",
+                on ? "border-accent bg-accent text-accent-ink" : "border-line bg-card-2 text-ink-2",
+              )}
+            >
+              {t(`days.${d}`)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 text-[13px] text-ink-3" data-testid="schedule-count">
+        {days.length ? t("workouts.scheduleCount", { n: days.length }) : t("workouts.scheduleNone")}
+      </div>
+      {changed && days.length > 0 && (
+        <p className={cx("mt-3 rounded-2xl p-3 text-[13px] leading-snug", days.length !== from ? "bg-warn/10 text-warn" : "bg-card-2 text-ink-2")} data-testid="schedule-note">
+          {days.length !== from ? (
+            <>
+              {t("workouts.scheduleNewProgram", { from, to: days.length })}
+              {program.customized && ` ${t("workouts.scheduleResetCustom")}`}
+            </>
+          ) : (
+            t("workouts.scheduleKeep")
+          )}
+        </p>
+      )}
+      <Button block className="mt-4" disabled={!changed || days.length === 0} loading={save.isPending} onClick={() => void onSave()} data-testid="schedule-save">
+        {t("workouts.scheduleSave")}
+      </Button>
+    </Sheet>
   );
 }
 

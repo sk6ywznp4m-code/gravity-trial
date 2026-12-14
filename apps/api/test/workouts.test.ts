@@ -6,7 +6,7 @@ let ctx: TestCtx;
 let token: string;
 let other: string;
 
-const req = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, t = token, payload?: unknown) =>
+const req = (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, t = token, payload?: unknown) =>
   ctx.app.inject({ method, url: `/v1${url}`, headers: auth(t), ...(payload !== undefined ? { payload: payload as object } : {}) });
 
 const HEALTH = { type: "health_data", granted: true, version: "2026-12" } as const;
@@ -181,6 +181,57 @@ describe("тренировка", () => {
     const e = (await req("GET", "/account/export")).json();
     const data = e.data ?? e;
     expect(JSON.stringify(data)).toContain("workoutSessions");
+  });
+});
+
+describe("дни тренировок", () => {
+  it("те же 3 дня, но вт/чт/сб: расписание меняется, программа и ручные замены сохраняются", async () => {
+    const before = (await req("GET", "/workouts/program", other)).json() as WorkoutProgramResponse;
+    expect(before.program!.schedule).toEqual(["mon", "wed", "fri"]);
+    // Ручная замена: первое упражнение дня A, у которого есть безопасная альтернатива.
+    const dayA = before.program!.days[0]!;
+    let index = -1;
+    let target = "";
+    for (const [i, ex] of dayA.exercises.entries()) {
+      const alts = (await req("GET", `/workouts/alternatives?exerciseId=${ex.exerciseId}`, other)).json().alternatives as string[];
+      const a = alts.find((x) => !dayA.exercises.some((e) => e.exerciseId === x));
+      if (a) {
+        index = i;
+        target = a;
+        break;
+      }
+    }
+    expect(index).toBeGreaterThanOrEqual(0);
+    const rep = await req("POST", "/workouts/program/replace", other, { dayKey: "A", index, exerciseId: target });
+    expect(rep.statusCode, rep.body).toBe(200);
+
+    const r = await req("PUT", "/workouts/schedule", other, { days: ["sat", "tue", "thu"] });
+    expect(r.statusCode).toBe(200);
+    const { program } = r.json() as WorkoutProgramResponse;
+    expect(program!.schedule).toEqual(["tue", "thu", "sat"]);
+    expect(program!.id).toBe(before.program!.id);
+    expect(program!.customized).toBe(true);
+    expect(program!.outdated).toBe(false);
+    expect(program!.days[0]!.exercises[index]!.exerciseId).toBe(target);
+    expect(["tue", "thu", "sat"]).toContain(new Date(`${program!.next!.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }).toLowerCase().slice(0, 3));
+    const profile = (await req("GET", "/profile", other)).json();
+    expect(profile.preferredDays).toEqual(["tue", "thu", "sat"]);
+    // Повторный запрос программы — та же (не пересоздаётся).
+    expect(((await req("GET", "/workouts/program", other)).json() as WorkoutProgramResponse).program!.id).toBe(program!.id);
+  });
+
+  it("другое число дней — программа составляется заново; норма пересчитывается", async () => {
+    const targetsBefore = await ctx.db.nutritionTarget.count();
+    const r = (await req("PUT", "/workouts/schedule", other, { days: ["sat", "tue"] })).json() as WorkoutProgramResponse;
+    expect(r.program!.schedule).toEqual(["tue", "sat"]);
+    expect(r.program!.days).toHaveLength(2);
+    expect(r.program!.customized).toBe(false);
+    expect((await req("GET", "/profile", other)).json().trainingDaysPerWeek).toBe(2);
+    expect(await ctx.db.nutritionTarget.count()).toBeGreaterThanOrEqual(targetsBefore);
+  });
+
+  it("пустой список, повторы и неизвестные дни отклоняются (400)", async () => {
+    for (const days of [[], ["mon", "mon"], ["xyz"]]) expect((await req("PUT", "/workouts/schedule", other, { days })).statusCode).toBe(400);
   });
 });
 

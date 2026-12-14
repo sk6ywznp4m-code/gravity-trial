@@ -8,6 +8,7 @@ import {
   nextScheduledDate,
   suggestNext,
   weekStart,
+  WEEKDAYS,
   workoutKcal,
   workoutVolumeKg,
   type Equipment,
@@ -34,6 +35,7 @@ import {
 import type { Db, Prisma } from "../db.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { recordActivity } from "./activity.js";
+import { saveProfile } from "./profile.js";
 import { fromDbDate, toDbDate, todayFor } from "./time.js";
 import { hasConsent } from "./users.js";
 
@@ -154,6 +156,34 @@ export async function getActiveProgram(db: Db, userId: string, opts: { regenerat
     week: await weekSummary(db, userId, today, program.schedule.length),
   };
   return { program: dto, reason: null };
+}
+
+/**
+ * Смена дней тренировок. Число дней то же — у программы меняется только расписание (ручные замены упражнений сохраняются).
+ * Число дней другое — программа составляется заново (другой сплит). Норма калорий пересчитывается, как при изменении анкеты.
+ */
+export async function setTrainingSchedule(db: Db, userId: string, days: Weekday[]): Promise<WorkoutProgramResponse> {
+  const before = await programInputFor(db, userId);
+  if (!before) throw new AppError(409, "profile_incomplete", "Сначала пройдите анкету");
+  const sorted = WEEKDAYS.filter((d) => days.includes(d));
+  await saveProfile(db, userId, { preferredDays: sorted, trainingDaysPerWeek: sorted.length }, { complete: false });
+
+  const row = await db.trainingProgram.findFirst({ where: { userId, active: true } });
+  const program = row?.program as unknown as TrainingProgram | undefined;
+  if (!row || !program || program.schedule.length !== sorted.length) return getActiveProgram(db, userId, { regenerate: true });
+
+  const after = (await programInputFor(db, userId))!;
+  const version = program.generatorVersion;
+  // Отпечаток обновляем, только если программа была актуальна (иначе «устарела» по другой причине — пусть решает пользователь).
+  const wasCurrent = row.inputKey === inputKeyOf(before.input, version);
+  await db.trainingProgram.update({
+    where: { id: row.id },
+    data: {
+      program: { ...program, schedule: sorted } as unknown as Prisma.InputJsonValue,
+      ...(wasCurrent && { inputKey: inputKeyOf(after.input, version) }),
+    },
+  });
+  return getActiveProgram(db, userId);
 }
 
 /** Безопасные замены упражнения по текущей анкете. */

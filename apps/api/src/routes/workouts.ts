@@ -5,6 +5,7 @@ import {
   workoutFinishSchema,
   workoutSetCreateSchema,
   workoutSetUpdateSchema,
+  workoutScheduleSchema,
   workoutStartSchema,
 } from "@form/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -17,6 +18,7 @@ import {
   exerciseAlternatives,
   finishSession,
   getActiveProgram,
+  setTrainingSchedule,
   getSession,
   replaceProgramExercise,
   startSession,
@@ -40,6 +42,12 @@ export const workoutRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post("/workouts/program/regenerate", { schema: { tags: ["workouts"], summary: "Пересоздать программу по текущей анкете" } }, async (req) =>
     getActiveProgram(app.db, req.userId, { regenerate: true }),
+  );
+
+  app.put(
+    "/workouts/schedule",
+    { schema: { tags: ["workouts"], summary: "Дни тренировок: то же число дней — меняется расписание, другое — программа заново", body: workoutScheduleSchema } },
+    async (req) => setTrainingSchedule(app.db, req.userId, req.body.days),
   );
 
   app.get(

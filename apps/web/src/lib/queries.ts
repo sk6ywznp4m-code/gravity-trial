@@ -35,6 +35,7 @@ import type {
   GoalProposal,
   GoalsResponse,
   RewardClaimInput,
+  Weekday,
 } from "@form/shared";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, newIdempotencyKey } from "./api";
@@ -292,6 +293,22 @@ function useInvalidateWorkouts() {
     void qc.invalidateQueries({ queryKey: keys.workoutHistory });
     void qc.invalidateQueries({ queryKey: keys.home });
   };
+}
+
+export function useSetSchedule() {
+  const inv = useInvalidateWorkouts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (days: Weekday[]) => api<WorkoutProgramResponse>("/workouts/schedule", { method: "PUT", body: { days } }),
+    onSuccess: (d) => {
+      qc.setQueryData(keys.workoutProgram, d);
+      inv();
+      void qc.invalidateQueries({ queryKey: keys.home });
+      void qc.invalidateQueries({ queryKey: keys.target });
+      void qc.invalidateQueries({ queryKey: keys.profile });
+      void qc.invalidateQueries({ queryKey: keys.goals });
+    },
+  });
 }
 
 export function useRegenerateProgram() {

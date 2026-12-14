@@ -265,6 +265,22 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("rem-nutrition-time")).toHaveCount(0);
   });
 
+  test("дни тренировок: вт/чт/сб вместо пн/ср/пт — программа сохраняется", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/workouts");
+    await expect(page.getByTestId("program-schedule")).toHaveText(/Пн.*Ср.*Пт/);
+    await page.getByTestId("edit-schedule").click();
+    await expect(page.getByTestId("schedule-sheet")).toBeVisible();
+    await expect(page.getByTestId("schedule-save")).toBeDisabled();
+    for (const d of ["mon", "wed", "fri", "tue", "thu", "sat"]) await page.getByTestId(`schedule-day-${d}`).click();
+    await expect(page.getByTestId("schedule-count")).toContainText("3");
+    await expect(page.getByTestId("schedule-note")).toContainText("Упражнения остаются прежними");
+    await page.getByTestId("schedule-save").click();
+    await expect(page.getByText("Расписание обновлено")).toBeVisible();
+    await expect(page.getByTestId("program-schedule")).toHaveText(/Вт.*Чт.*Сб/);
+    await page.reload();
+    await expect(page.getByTestId("program-schedule")).toHaveText(/Вт.*Чт.*Сб/);
+  });
+
   test("цели: предложение на срок, согласование, план по этапам, награда с салютом", async ({ page }) => {
     await openAsTelegramUser(page, USER);
     await expect(page.getByTestId("home-goal")).toBeVisible();

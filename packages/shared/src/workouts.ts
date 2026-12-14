@@ -4,7 +4,7 @@
 import { z } from "zod";
 import type { ExerciseDef } from "./exercises.js";
 import type { ExclusionReason, LoggedSet, ProgramDay, ProgramExercise, RecordKind, SetSuggestion, TrainingProgram } from "./training.js";
-import type { Weekday } from "./enums.js";
+import { WEEKDAYS, type Weekday } from "./enums.js";
 
 const exerciseId = z.string().trim().min(1).max(60).regex(/^[a-z0-9_]+$/);
 const dayKey = z.string().trim().min(1).max(4).regex(/^[A-Z]$/);
@@ -34,6 +34,16 @@ export type WorkoutFinishInput = z.infer<typeof workoutFinishSchema>;
 
 export const programReplaceSchema = z.object({ dayKey, index: z.number().int().min(0).max(49), exerciseId });
 export type ProgramReplaceInput = z.infer<typeof programReplaceSchema>;
+
+/** Дни тренировок, выбранные пользователем (1–7 разных дней). */
+export const workoutScheduleSchema = z.object({
+  days: z
+    .array(z.enum(WEEKDAYS))
+    .min(1)
+    .max(7)
+    .refine((d) => new Set(d).size === d.length, "duplicate_days"),
+});
+export type WorkoutScheduleInput = z.infer<typeof workoutScheduleSchema>;
 
 export const alternativesQuerySchema = z.object({ exerciseId });
 
