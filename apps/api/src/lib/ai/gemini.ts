@@ -95,7 +95,7 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
     try {
       json = await res.json();
     } catch {
-      if (res.ok) throw aiBadResponse();
+      if (res.ok) throw aiBadResponse().withInternalDetail(`gemini ${model}: response body is not JSON`);
     }
     if (!res.ok) return { res: {}, status: res.status, error: json as GeminiErrorBody | null };
     return { res: json as GenerateResponse, status: res.status, error: null };
@@ -147,7 +147,7 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
   function textOf(res: GenerateResponse): string {
     if (res.promptFeedback?.blockReason) throw rejected(res.promptFeedback.blockReason);
     const c = res.candidates?.[0];
-    if (!c) throw aiBadResponse();
+    if (!c) throw aiBadResponse().withInternalDetail("gemini: no candidates");
     if (c.finishReason && BLOCKED.has(c.finishReason)) throw rejected(c.finishReason);
     return (c.content?.parts ?? [])
       .filter((p) => !p.thought && typeof p.text === "string")
@@ -182,7 +182,12 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
         { ...common, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } },
       );
       if (res.candidates?.[0]?.finishReason === "MAX_TOKENS") throw aiBadResponse().withInternalDetail(`gemini ${model}: MAX_TOKENS`);
-      return { result: parseFoodJson(textOf(res), aiBadResponse), usage: usageOf(model, res) };
+      try {
+        return { result: parseFoodJson(textOf(res), aiBadResponse), usage: usageOf(model, res) };
+      } catch (e) {
+        if (e instanceof AppError) e.withInternalDetail(`gemini ${model} (finish ${res.candidates?.[0]?.finishReason ?? "?"}): ${e.internalDetail ?? e.code}`);
+        throw e;
+      }
     },
 
     async chat({ system, messages }) {

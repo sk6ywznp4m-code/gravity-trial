@@ -45,6 +45,105 @@ export const aiFoodParseSchema = z.object({
 });
 export type AiFoodParse = z.infer<typeof aiFoodParseSchema>;
 
+// ───── Приведение ответа модели к схеме ─────
+// Модели иногда отступают от формата: число строкой («200 г»), уверенность в процентах, ингредиент с 0 г,
+// лишний текст вокруг JSON. Мелкие отступления исправляются или отбрасываются (ингредиент, оценка на 100 г),
+// чтобы один неверный элемент не ломал весь ответ. Калории здесь не считаются.
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+function toNumber(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const m = v.replace(",", ".").match(/-?\d+(?:\.\d+)?/);
+  return m ? Number(m[0]) : null;
+}
+
+const toText = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+
+function toGrams(v: unknown): number | null {
+  const g = toNumber(v);
+  return g !== null && g > 0 ? Math.min(Math.round(g * 10) / 10, 3000) : null;
+}
+
+function toWeightState(v: unknown): (typeof WEIGHT_STATES)[number] | undefined {
+  return typeof v === "string" && (WEIGHT_STATES as readonly string[]).includes(v) ? (v as (typeof WEIGHT_STATES)[number]) : undefined;
+}
+
+/** «рис 150 г» → { name: "рис", grams: 150 } — если модель вернула ингредиент строкой. */
+function componentFromString(s: string): Record<string, unknown> | null {
+  const m = s.trim().match(/^(.+?)[\s,:—-]+(\d+(?:[.,]\d+)?)\s*(?:г|гр|g)\.?$/i);
+  return m ? { name: m[1], grams: m[2] } : null;
+}
+
+function normalizeComponent(raw: unknown) {
+  const c = typeof raw === "string" ? componentFromString(raw) : isObj(raw) ? raw : null;
+  if (!c) return null;
+  const name = toText(c.name, 120);
+  const grams = toGrams(c.grams);
+  if (!name || grams === null) return null;
+  return { name, nameEn: toText(c.nameEn, 120), grams, weightState: toWeightState(c.weightState) };
+}
+
+function normalizePer100(raw: unknown) {
+  if (!isObj(raw)) return null;
+  const v = { kcal: toNumber(raw.kcal), proteinG: toNumber(raw.proteinG), fatG: toNumber(raw.fatG), carbsG: toNumber(raw.carbsG) };
+  if (v.kcal === null || v.proteinG === null || v.fatG === null || v.carbsG === null) return null;
+  if (v.kcal < 0 || v.kcal > 950 || [v.proteinG, v.fatG, v.carbsG].some((x) => x! < 0 || x! > 100)) return null;
+  return v as { kcal: number; proteinG: number; fatG: number; carbsG: number };
+}
+
+function normalizeItem(raw: unknown) {
+  if (!isObj(raw)) return null;
+  const name = toText(raw.name, 120);
+  const grams = toGrams(raw.grams);
+  if (!name || grams === null) return null;
+  let confidence = toNumber(raw.confidence);
+  if (confidence !== null && confidence > 1 && confidence <= 100) confidence /= 100;
+  const comps = Array.isArray(raw.components) ? raw.components.map(normalizeComponent).filter((c) => c !== null).slice(0, 12) : [];
+  return {
+    name,
+    nameEn: toText(raw.nameEn, 120),
+    grams,
+    gramsExplicit: raw.gramsExplicit === true || raw.gramsExplicit === "true",
+    weightState: toWeightState(raw.weightState),
+    confidence: confidence !== null && confidence >= 0 && confidence <= 1 ? confidence : undefined,
+    per100g: normalizePer100(raw.per100g),
+    components: comps.length ? comps : null,
+  };
+}
+
+/** Достаёт JSON из ответа модели: снимает ```-обёртку и текст до/после объекта. */
+export function extractAiJson(raw: string | null | undefined): unknown {
+  const text = (raw ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
+  try {
+    return JSON.parse(text);
+  } catch {
+    const a = text.indexOf("{");
+    const b = text.lastIndexOf("}");
+    if (a < 0 || b <= a) throw new Error("no json");
+    return JSON.parse(text.slice(a, b + 1));
+  }
+}
+
+/**
+ * Приводит разобранный JSON модели к `AiFoodParse`. Неверные позиции (без названия или массы) отбрасываются;
+ * если формат совсем не тот — возвращает описание проблемы (пути полей, без пользовательского текста).
+ */
+export function normalizeAiFoodParse(json: unknown): { ok: true; data: AiFoodParse } | { ok: false; reason: string } {
+  const root = Array.isArray(json) ? { items: json } : json;
+  if (!isObj(root)) return { ok: false, reason: `root is ${Array.isArray(json) ? "array" : typeof json}` };
+  const rawItems = Array.isArray(root.items) ? root.items : root.items == null ? [] : null;
+  if (rawItems === null) return { ok: false, reason: `items is ${typeof root.items}` };
+  const items = rawItems.map(normalizeItem).filter((i) => i !== null).slice(0, 15);
+  const dropped = rawItems.length - items.length;
+  const note = toText(root.note, 300);
+  const r = aiFoodParseSchema.safeParse({ items, note });
+  if (!r.success) return { ok: false, reason: r.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.code}`).join("; ") };
+  if (rawItems.length > 0 && items.length === 0) return { ok: false, reason: `all ${dropped} items invalid (keys: ${Object.keys(isObj(rawItems[0]) ? rawItems[0] : {}).join(",")})` };
+  return { ok: true, data: r.data };
+}
+
 // ───── Запросы ─────
 
 export const recognizeTextSchema = z.object({ text: z.string().trim().min(2).max(600) });

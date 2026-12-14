@@ -232,6 +232,27 @@ describe("адаптер Gemini", () => {
     const blocked = { candidates: [{ content: { parts: [] }, finishReason: "SAFETY" }] };
     await expect(gemini(fakeFetch(200, blocked)).parseFood({ text: "x", locale: "ru" })).rejects.toMatchObject({ code: "ai_rejected" });
     await expect(gemini(fakeFetch(200, geminiOk("не json"))).parseFood({ text: "x", locale: "ru" })).rejects.toMatchObject({ code: "ai_bad_response" });
+    // Причина — в журнале (поля, без текста пользователя)
+    await expect(gemini(fakeFetch(200, geminiOk('{"items":[{"food":"стейк"}]}'))).parseFood({ text: "x", locale: "ru" })).rejects.toMatchObject({
+      code: "ai_bad_response",
+      internalDetail: expect.stringContaining("keys: food"),
+    });
+  });
+
+  it("ответ с мелкими отступлениями от формата принимается", async () => {
+    const json = JSON.stringify({
+      items: [
+        { name: "стейк говяжий", grams: "250 г", weightState: "cooked", confidence: 90, components: [] },
+        { name: "картофель", grams: 150, per100g: { kcal: "93", proteinG: 2.5, fatG: 0.1, carbsG: 21 }, components: [{ name: "масло", grams: 0 }] },
+      ],
+    });
+    const r = await gemini(fakeFetch(200, geminiOk("```json\n" + json + "\n```"))).parseFood({ text: "стейк, картошка", locale: "ru" });
+    expect(r.result.items.map((i) => [i.name, i.grams, i.components])).toEqual([
+      ["стейк говяжий", 250, null],
+      ["картофель", 150, null],
+    ]);
+    expect(r.result.items[0]!.confidence).toBe(0.9);
+    expect(r.result.items[1]!.per100g).toEqual({ kcal: 93, proteinG: 2.5, fatG: 0.1, carbsG: 21 });
   });
 
   it("чат: роли user/model и системная инструкция", async () => {
