@@ -62,6 +62,35 @@ describe("программа тренировок", () => {
     expect(ok.json().program.customized).toBe(true);
   });
 
+  it("замены — вся группа мышц; своя программа: день целиком, правила здоровья соблюдаются", async () => {
+    const { program } = (await req("GET", "/workouts/program")).json() as WorkoutProgramResponse;
+    const day = program!.days[0]!;
+    const allowed = (await req("GET", "/workouts/allowed-exercises")).json().items as string[];
+    expect(allowed).toContain("hip_thrust");
+    expect(allowed).not.toContain("deadlift"); // поясница — без осевой нагрузки
+    const legPress = (await req("GET", "/workouts/alternatives?exerciseId=leg_press")).json().alternatives as string[];
+    expect(legPress).toEqual(expect.arrayContaining(["hip_thrust", "calf_raise"])); // не только тот же тип движения
+
+    const edits = day.exercises.map(({ exerciseId, sets, repsMin, repsMax, restSec }) => ({ exerciseId, sets, repsMin, repsMax, restSec }));
+    const reordered = [...edits.slice(1), { ...edits[0]!, sets: 5, restSec: 180 }];
+    const extra = allowed.find((id) => !edits.some((e) => e.exerciseId === id) && id === "calf_raise") ?? allowed.find((id) => !edits.some((e) => e.exerciseId === id))!;
+    const r = await req("PUT", `/workouts/program/days/${day.key}`, token, { exercises: [...reordered, { exerciseId: extra, sets: 3, repsMin: 12, repsMax: 15, restSec: 60 }] });
+    expect(r.statusCode).toBe(200);
+    const saved = (r.json() as WorkoutProgramResponse).program!.days[0]!.exercises;
+    expect(saved.map((e) => e.exerciseId)).toEqual([...reordered.map((e) => e.exerciseId), extra]);
+    expect(saved[saved.length - 2]).toMatchObject({ sets: 5, restSec: 180 });
+
+    const risky = await req("PUT", `/workouts/program/days/${day.key}`, token, { exercises: [{ exerciseId: "deadlift", sets: 3, repsMin: 5, repsMax: 8, restSec: 180 }] });
+    expect(risky.statusCode).toBe(422);
+    expect(risky.json().error.code).toBe("exercise_not_allowed");
+    const dup = await req("PUT", `/workouts/program/days/${day.key}`, token, { exercises: [edits[0], edits[0]] });
+    expect(dup.statusCode).toBe(409);
+    expect((await req("PUT", `/workouts/program/days/${day.key}`, token, { exercises: [] })).statusCode).toBe(400);
+    expect((await req("PUT", "/workouts/program/days/Z", token, { exercises: [edits[0]] })).statusCode).toBe(404);
+    // вернуть как было для следующих тестов
+    expect((await req("PUT", `/workouts/program/days/${day.key}`, token, { exercises: edits })).statusCode).toBe(200);
+  });
+
   it("изменилась анкета: программа с ручными правками помечается устаревшей; пересоздание по запросу", async () => {
     await req("PATCH", "/profile", token, { sessionMinutes: 45 });
     const r = (await req("GET", "/workouts/program")).json() as WorkoutProgramResponse;

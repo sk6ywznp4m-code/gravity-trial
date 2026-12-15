@@ -41,6 +41,7 @@ export interface MeDto {
     exerciseFigure: ExerciseFigure;
     tourDone: boolean;
     seenRelease: string | null;
+    restTimerSec: number;
   };
   /** Фигура для иллюстраций упражнений с учётом пола из профиля. */
   exerciseFigure: Sex;

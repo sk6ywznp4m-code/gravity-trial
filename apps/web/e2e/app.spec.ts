@@ -275,6 +275,94 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("home-workout-week")).toContainText("1");
   });
 
+  test("тренировки: своя программа, замена в группе мышц, разминка, таймер 2:30 со звонком, одинаковый вес", async ({ page }) => {
+    // Счётчик звуков: звонок синтезируется Web Audio — считаем созданные генераторы
+    await page.addInitScript(() => {
+      const w = window as unknown as { __osc: number; AudioContext: typeof AudioContext };
+      w.__osc = 0;
+      const orig = w.AudioContext.prototype.createOscillator;
+      w.AudioContext.prototype.createOscillator = function (this: AudioContext) {
+        w.__osc++;
+        return orig.call(this);
+      };
+    });
+    await openAsTelegramUser(page, USER, "#/workouts");
+    const dayA = page.getByTestId("program-day-A");
+    await expect(dayA).toBeVisible();
+    const countBefore = await dayA.getByTestId("program-exercise").count();
+    const firstName = (await dayA.getByTestId("program-exercise").first().innerText()).split("\n")[0]!;
+
+    // Своя программа: порядок, подходы, новое упражнение
+    await page.getByTestId("edit-day-A").click();
+    const editor = page.getByTestId("day-editor");
+    await expect(editor).toBeVisible();
+    await expect(page.getByTestId("edit-save")).toBeDisabled();
+    await editor.getByTestId("edit-down").first().click();
+    await editor.getByTestId("edit-sets").nth(1).fill("5");
+    await page.getByTestId("edit-add").click();
+    await expect(page.getByTestId("exercise-picker")).toBeVisible();
+    await page.getByTestId("pick-group-core").click();
+    await page.getByTestId("pick-exercise").first().click();
+    await expect(editor.getByTestId("edit-exercise")).toHaveCount(countBefore + 1);
+    await page.getByTestId("edit-save").click();
+    await expect(page.getByText("Тренировка сохранена")).toBeVisible();
+    await expect(dayA.getByTestId("program-exercise")).toHaveCount(countBefore + 1);
+    await expect(dayA.getByTestId("program-exercise").nth(1)).toContainText(firstName);
+    await expect(dayA.getByTestId("program-exercise").nth(1)).toContainText("5 ×");
+
+    // Замена: вся группа мышц (тот же тип движения — первым)
+    const legs = dayA.getByTestId("program-exercise").filter({ hasText: /Присед|Выпад|мост/ }).first();
+    await legs.getByTestId("swap-exercise").click();
+    await expect(page.getByTestId("swap-sheet")).toBeVisible();
+    await expect(page.getByTestId("alternative").first()).toBeVisible();
+    await expect(page.getByTestId("swap-group-title")).toContainText("Ноги и ягодицы");
+    await page.keyboard.press("Escape");
+
+    // Тренировка: разминка, таймер отдыха 2:30, ±15 с, звонок в конце
+    await page.getByTestId("start-workout").click();
+    await expect(page.getByTestId("active-workout")).toBeVisible();
+    await expect(page.getByTestId("warmup")).toContainText("Разминка");
+    await page.getByTestId("warmup-cardio").click();
+    await expect(page.getByTestId("warmup")).toContainText("выполнено 1 из");
+    await expect(page.getByTestId("rest-setting")).toContainText("2:30");
+
+    const card = page.getByTestId("workout-exercise").filter({ has: page.getByTestId("set-weight") }).first();
+    if (await card.count()) {
+      // Разминочные подходы появляются от рабочего веса; «одинаковый вес» — во все подходы
+      await card.getByTestId("set-weight").first().fill("60");
+      await card.getByTestId("set-reps").first().click();
+      await expect(card.getByTestId("warmup-sets")).toBeVisible();
+      await card.getByTestId("align-weights").click();
+      const weights = card.getByTestId("set-weight");
+      for (let i = 0; i < (await weights.count()); i++) await expect(weights.nth(i)).toHaveValue("60");
+    }
+
+    await page.getByTestId("set-done").first().click();
+    await expect(page.getByTestId("rest-timer")).toBeVisible();
+    await expect(page.getByTestId("rest-left")).toHaveText(/^2:(2\d|30)$/);
+    await page.getByTestId("rest-plus").click();
+    await expect(page.getByTestId("rest-left")).toHaveText(/^2:(3\d|4\d)$/);
+    const before = await page.evaluate(() => (window as unknown as { __osc: number }).__osc);
+    for (let i = 0; i < 12; i++) await page.getByTestId("rest-minus").click();
+    await expect(page.getByTestId("rest-timer")).toBeHidden({ timeout: 5000 });
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __osc: number }).__osc)).toBeGreaterThan(before);
+
+    // Длительность отдыха меняется и сохраняется
+    await page.getByTestId("rest-setting").click();
+    await page.getByTestId("rest-option-90").click();
+    await expect(page.getByTestId("rest-setting")).toContainText("1:30");
+    await page.reload();
+    await expect(page.getByTestId("rest-setting")).toContainText("1:30");
+    await page.getByTestId("rest-setting").click();
+    await page.getByTestId("rest-option-150").click();
+    await expect(page.getByTestId("rest-setting")).toContainText("2:30");
+
+    // Отменяем тренировку, чтобы не влиять на следующие сценарии
+    await page.getByTestId("discard-workout").click();
+    await page.getByTestId("discard-confirm").click();
+    await expect(page.getByTestId("workouts-screen")).toBeVisible();
+  });
+
   test("напоминания: своё время тренировки, тихие часы, сохранение", async ({ page }) => {
     await openAsTelegramUser(page, USER, "#/settings");
     await page.getByTestId("open-reminders").click();
@@ -482,5 +570,21 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     // Демо-профиль с дискомфортом в пояснице: осевая нагрузка не назначается
     await expect(page.getByTestId("excluded-list")).toContainText("Становая тяга — поясница");
     await expect(page.getByTestId("program-days")).not.toContainText("Становая тяга");
+
+    // Упражнение с весом: разминочные подходы от рабочего веса и «одинаковый вес» во все подходы
+    await page.getByTestId("start-workout").click();
+    await expect(page.getByTestId("active-workout")).toBeVisible();
+    const card = page.getByTestId("workout-exercise").filter({ has: page.getByTestId("set-weight") }).first();
+    await card.getByTestId("set-weight").first().fill("60");
+    await card.getByTestId("set-reps").first().click();
+    await expect(card.getByTestId("warmup-sets")).toBeVisible();
+    await expect(card.getByTestId("warmup-set").first()).toContainText("×");
+    await card.getByTestId("align-weights").click();
+    const weights = card.getByTestId("set-weight");
+    const n = await weights.count();
+    expect(n).toBeGreaterThan(1);
+    for (let i = 0; i < n; i++) await expect(weights.nth(i)).toHaveValue("60");
+    await page.getByTestId("discard-workout").click();
+    await page.getByTestId("discard-confirm").click();
   });
 });

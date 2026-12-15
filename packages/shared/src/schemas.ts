@@ -91,6 +91,8 @@ export const preferencesSchema = z.object({
   tourDone: z.boolean().optional(),
   /** Последнее просмотренное обновление в «Что нового». */
   seenRelease: z.enum(RELEASE_IDS).optional(),
+  /** Таймер отдыха между подходами, секунды; 0 — как в программе. */
+  restTimerSec: z.number().int().min(0).max(600).optional(),
 });
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
 

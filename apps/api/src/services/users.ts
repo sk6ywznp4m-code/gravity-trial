@@ -1,4 +1,4 @@
-import { resolveExerciseFigure, type ConsentType, type ExerciseFigure, type MeDto, type Sex } from "@form/shared";
+import { REST_TIMER_DEFAULT_SEC, resolveExerciseFigure, type ConsentType, type ExerciseFigure, type MeDto, type Sex } from "@form/shared";
 import type { Db, Prisma } from "../db.js";
 import type { TelegramUser } from "../lib/telegram-auth.js";
 
@@ -84,6 +84,7 @@ export async function getMe(db: Db, userId: string): Promise<MeDto> {
       exerciseFigure: (p?.exerciseFigure ?? "auto") as ExerciseFigure,
       tourDone: p ? p.tourDone : Boolean(user.profile?.onboardingCompletedAt),
       seenRelease: p?.seenRelease ?? null,
+      restTimerSec: p?.restTimerSec ?? REST_TIMER_DEFAULT_SEC,
     },
     exerciseFigure: resolveExerciseFigure(p?.exerciseFigure as ExerciseFigure | undefined, (user.profile?.sex as Sex | null | undefined) ?? null),
     consents,

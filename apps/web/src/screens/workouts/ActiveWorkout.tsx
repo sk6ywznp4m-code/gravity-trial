@@ -1,10 +1,23 @@
-import { getExercise, type WorkoutExerciseDto, type WorkoutSessionDto, type WorkoutSetDto } from "@form/shared";
-import { Check, ChevronLeft, Flame, Plus, Timer, Trash2, Trophy, X } from "lucide-react";
+import {
+  getExercise,
+  REST_TIMER_OPTIONS,
+  restFor,
+  warmupMinutes,
+  warmupSets,
+  type MeDto,
+  type WarmupStep,
+  type WorkoutExerciseDto,
+  type WorkoutSessionDto,
+  type WorkoutSetDto,
+} from "@form/shared";
+import { Check, ChevronDown, ChevronLeft, Copy, Flame, Minus, Plus, Timer, Trash2, Trophy, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExerciseThumb, TechniqueSheet } from "../../components/ExerciseMedia";
 import { PageHeader, Screen } from "../../components/Shell";
-import { useMe } from "../../lib/session";
+import { useMe, useSession } from "../../lib/session";
+import { api } from "../../lib/api";
+import { playBell, unlockAudio } from "../../lib/sound";
 import { Badge, Button, Card, CenterSpinner, Chip, ErrorState, IconButton, NumberInput, SectionTitle, Sheet, cx, useToast } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { exerciseCues, exerciseName, formatRest, repsRange } from "../../lib/exercises";
@@ -29,10 +42,21 @@ function useElapsed(startedAt: string | undefined) {
   return h ? `${h}:${rest.padStart(5, "0")}` : rest;
 }
 
-/** Таймер отдыха: обратный отсчёт после отмеченного подхода. */
-function useRestTimer() {
-  const [endsAt, setEndsAt] = useState<number | null>(null);
+/**
+ * Таймер отдыха: обратный отсчёт после отмеченного подхода, в конце — звонок и вибрация.
+ * Время окончания хранится на устройстве: таймер переживает переход между экранами и перезагрузку.
+ */
+function useRestTimer(sessionId: string) {
+  const key = `fitai.rest.${sessionId}`;
+  const [endsAt, setEndsAt] = useState<number | null>(() => {
+    const v = Number(localStorage.getItem(key));
+    return v > Date.now() ? v : null;
+  });
   const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (endsAt == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, String(endsAt));
+  }, [endsAt, key]);
   useEffect(() => {
     if (endsAt == null) return;
     const tick = () => {
@@ -41,6 +65,7 @@ function useRestTimer() {
         setEndsAt(null);
         setLeft(0);
         haptic.success();
+        playBell();
       } else setLeft(l);
     };
     tick();
@@ -51,6 +76,7 @@ function useRestTimer() {
     left: endsAt == null ? 0 : left,
     start: (sec: number) => setEndsAt(Date.now() + sec * 1000),
     stop: () => setEndsAt(null),
+    add: (sec: number) => setEndsAt((e) => (e == null ? e : Math.max(Date.now() + 1000, e + sec * 1000))),
   };
 }
 
@@ -98,7 +124,20 @@ function Session({
   const { t } = useTranslation();
   const toast = useToast();
   const elapsed = useElapsed(session.startedAt);
-  const rest = useRestTimer();
+  const rest = useRestTimer(session.id);
+  const me = useMe();
+  const { setMe } = useSession();
+  const [restPickOpen, setRestPickOpen] = useState(false);
+  const restPref = me.preferences.restTimerSec;
+  const saveRest = async (sec: number) => {
+    setRestPickOpen(false);
+    setMe({ ...me, preferences: { ...me.preferences, restTimerSec: sec } });
+    try {
+      setMe(await api<MeDto>("/me/preferences", { method: "PATCH", body: { restTimerSec: sec } }));
+    } catch {
+      toast(t("common.error"), "error");
+    }
+  };
   const [finishOpen, setFinishOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const discard = useDiscardWorkout();
@@ -125,11 +164,33 @@ function Session({
         }
       />
 
+      <button
+        className="-mt-2 mb-3 ml-1 flex items-center gap-1.5 rounded-full bg-card-2 px-3 py-1.5 text-[13px] font-semibold text-ink-2"
+        onClick={() => setRestPickOpen(true)}
+        data-testid="rest-setting"
+      >
+        <Timer className="size-3.5 text-accent" />
+        {t("workouts.restSetting", { t: restPref > 0 ? formatRest(restPref) : t("workouts.restByProgram") })}
+      </button>
+
+      {session.warmup && session.warmup.length > 0 && <WarmupCard sessionId={session.id} steps={session.warmup} />}
+
       <div className="space-y-3">
         {session.exercises.map((ex) => (
-          <ExerciseCard key={ex.index} sessionId={session.id} ex={ex} onSetDone={(sec) => rest.start(sec)} />
+          <ExerciseCard key={ex.index} sessionId={session.id} ex={ex} onSetDone={(planSec) => rest.start(restFor(restPref, planSec))} />
         ))}
       </div>
+
+      <Sheet open={restPickOpen} onClose={() => setRestPickOpen(false)} title={t("workouts.restPickTitle")} testId="rest-pick">
+        <p className="mb-3 text-[13px] text-ink-3">{t("workouts.restPickHint")}</p>
+        <div className="flex flex-wrap gap-2">
+          {REST_TIMER_OPTIONS.map((sec) => (
+            <Chip key={sec} active={restPref === sec} onClick={() => void saveRest(sec)} testId={`rest-option-${sec}`}>
+              {sec > 0 ? formatRest(sec) : t("workouts.restByProgram")}
+            </Chip>
+          ))}
+        </div>
+      </Sheet>
 
       {/* Нижняя панель: таймер отдыха и завершение */}
       <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line/60 bg-bg/90 backdrop-blur-xl">
@@ -137,8 +198,18 @@ function Session({
           {rest.left > 0 && (
             <div className="mb-2 flex items-center justify-between rounded-2xl bg-accent/15 px-4 py-2" data-testid="rest-timer">
               <span className="text-[13px] font-semibold text-accent">{t("workouts.restTimer")}</span>
-              <span className="num text-[22px] font-bold text-accent">{formatRest(rest.left)}</span>
-              <button className="text-[13px] font-semibold text-ink-2" onClick={rest.stop}>
+              <span className="flex items-center gap-2">
+                <button className="grid size-8 place-items-center rounded-full bg-accent/15 text-accent" onClick={() => rest.add(-15)} aria-label="-15" data-testid="rest-minus">
+                  <Minus className="size-4" />
+                </button>
+                <span className="num min-w-[3.6ch] text-center text-[22px] font-bold text-accent" data-testid="rest-left">
+                  {formatRest(rest.left)}
+                </span>
+                <button className="grid size-8 place-items-center rounded-full bg-accent/15 text-accent" onClick={() => rest.add(15)} aria-label="+15" data-testid="rest-plus">
+                  <Plus className="size-4" />
+                </button>
+              </span>
+              <button className="text-[13px] font-semibold text-ink-2" onClick={rest.stop} data-testid="rest-skip">
                 {t("workouts.skipRest")}
               </button>
             </div>
@@ -196,7 +267,24 @@ function ExerciseCard({ sessionId, ex, onSetDone }: { sessionId: string; ex: Wor
   const time = def?.mode === "time";
   const weighted = Boolean(def?.weighted);
   const addSet = useAddSet();
+  const update = useUpdateSet();
   const [showCues, setShowCues] = useState(false);
+  // «Одинаковый вес»: вес последнего выполненного подхода (или первого заполненного) — во все невыполненные.
+  const source = [...ex.sets].reverse().find((s) => s.completed && s.weightKg) ?? ex.sets.find((s) => s.weightKg);
+  const toAlign = source ? ex.sets.filter((s) => !s.completed && s.weightKg !== source.weightKg) : [];
+  const alignWeights = async () => {
+    for (const s of toAlign) {
+      try {
+        await update.mutateAsync({ sessionId, setId: s.id, patch: { weightKg: source!.weightKg } });
+      } catch (e) {
+        toast(errText(e, t("common.error")), "error");
+        return;
+      }
+    }
+    haptic.select();
+  };
+  const workingKg = ex.sets.find((s) => s.weightKg)?.weightKg ?? ex.suggestion?.weightKg ?? null;
+  const warm = def ? warmupSets(def, workingKg) : [];
   const [technique, setTechnique] = useState(false);
   const figure = useMe().exerciseFigure;
   const lastText = ex.last?.sets
@@ -223,6 +311,8 @@ function ExerciseCard({ sessionId, ex, onSetDone }: { sessionId: string; ex: Wor
         <p className="mt-1 text-[12px] text-ink-3">{t("workouts.lastTime", { date: formatDate(ex.last.date), sets: lastText })}</p>
       )}
 
+      {warm.length > 0 && <WarmupSets sessionId={sessionId} index={ex.index} sets={warm} />}
+
       <div className="mt-3 space-y-2">
         <div className="grid grid-cols-[28px_1fr_1fr_44px] gap-2 px-1 text-[11px] font-medium text-ink-3">
           <span>#</span>
@@ -234,6 +324,17 @@ function ExerciseCard({ sessionId, ex, onSetDone }: { sessionId: string; ex: Wor
           <SetRow key={s.id} sessionId={sessionId} set={s} n={i + 1} weighted={weighted} time={time} onDone={() => onSetDone(ex.plan.restSec)} />
         ))}
       </div>
+      {weighted && source && toAlign.length > 0 && (
+        <button
+          className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold text-accent disabled:opacity-50"
+          disabled={update.isPending}
+          onClick={() => void alignWeights()}
+          data-testid="align-weights"
+        >
+          <Copy className="size-3.5" />
+          {t("workouts.alignWeights", { kg: fmt(source.weightKg, 1) })}
+        </button>
+      )}
       <button
         className="mt-3 flex items-center gap-1 text-[13px] font-semibold text-accent disabled:opacity-50"
         disabled={addSet.isPending || ex.sets.length >= 30}
@@ -270,6 +371,8 @@ function SetRow({
   const del = useDeleteSet();
   const [weight, setWeight] = useState<number | null>(set.weightKg);
   const [amount, setAmount] = useState<number | null>(time ? set.durationSec : set.reps);
+  // Вес мог измениться извне (кнопка «одинаковый вес») — подтягиваем.
+  useEffect(() => setWeight(set.weightKg), [set.weightKg]);
   // Удаление в два касания: первое показывает крестик, второе удаляет (крестик гаснет через 3 с).
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -316,6 +419,7 @@ function SetRow({
         onClick={() => {
           const completed = !set.completed;
           haptic.medium();
+          unlockAudio(); // звук в конце отдыха разрешается только после касания
           send({ ...values(), completed }, () => completed && onDone());
         }}
         className={cx(
@@ -447,5 +551,108 @@ function Summary({ session, onDone }: { session: WorkoutSessionDto; onDone: () =
         {t("common.done")}
       </Button>
     </Screen>
+  );
+}
+
+/** Разминка перед тренировкой: список с отметками (отметки — только на устройстве). */
+function WarmupCard({ sessionId, steps }: { sessionId: string; steps: WarmupStep[] }) {
+  const { t } = useTranslation();
+  const key = `fitai.warmup.${sessionId}`;
+  const [done, setDone] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const all = done.length >= steps.length;
+  const [open, setOpen] = useState(!all);
+  const toggle = (k: string) => {
+    const next = done.includes(k) ? done.filter((x) => x !== k) : [...done, k];
+    setDone(next);
+    localStorage.setItem(key, JSON.stringify(next));
+    haptic.select();
+    if (next.length >= steps.length) setOpen(false);
+  };
+  return (
+    <Card className="mb-3" testId="warmup">
+      <button className="flex w-full items-center justify-between gap-3 text-left" onClick={() => setOpen((v) => !v)} data-testid="warmup-toggle">
+        <span>
+          <span className="block text-[16px] font-bold">{t("workouts.warmup.title")}</span>
+          <span className="num block text-[12px] text-ink-3">
+            {all ? t("workouts.warmup.done") : t("workouts.warmup.subtitle", { min: warmupMinutes(steps), done: done.length, total: steps.length })}
+          </span>
+        </span>
+        <ChevronDown className={cx("size-5 text-ink-3 transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <ul className="mt-3 space-y-1.5">
+          {steps.map((st) => {
+            const checked = done.includes(st.key);
+            return (
+              <li key={st.key}>
+                <button
+                  className={cx("flex w-full items-start gap-3 rounded-2xl p-2.5 text-left transition", checked ? "bg-accent/10" : "bg-card-2")}
+                  onClick={() => toggle(st.key)}
+                  data-testid={`warmup-${st.key}`}
+                >
+                  <span className={cx("mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg border-2", checked ? "border-accent bg-accent text-accent-ink" : "border-line")}>
+                    {checked && <Check className="size-4" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-semibold">
+                      {t(`workouts.warmup.steps.${st.key}.name`)}{" "}
+                      <span className="num font-normal text-ink-3">
+                        · {st.unit === "sec" ? t("workouts.warmup.min", { n: Math.round(st.amount / 60) }) : t("workouts.warmup.reps", { n: st.amount })}
+                      </span>
+                    </span>
+                    <span className="block text-[12.5px] leading-snug text-ink-3">{t(`workouts.warmup.steps.${st.key}.how`)}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Разминочные подходы с лёгкими весами: не входят в объём тренировки, отметки — только на устройстве. */
+function WarmupSets({ sessionId, index, sets }: { sessionId: string; index: number; sets: { weightKg: number; reps: number }[] }) {
+  const { t } = useTranslation();
+  const key = `fitai.warmsets.${sessionId}.${index}`;
+  const [done, setDone] = useState<number[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? "[]") as number[];
+    } catch {
+      return [];
+    }
+  });
+  const toggle = (i: number) => {
+    const next = done.includes(i) ? done.filter((x) => x !== i) : [...done, i];
+    setDone(next);
+    localStorage.setItem(key, JSON.stringify(next));
+    haptic.select();
+  };
+  return (
+    <div className="mt-3" data-testid="warmup-sets">
+      <div className="mb-1.5 px-1 text-[11px] font-medium text-ink-3">{t("workouts.warmupSets")}</div>
+      <div className="flex flex-wrap gap-1.5">
+        {sets.map((s, i) => (
+          <button
+            key={i}
+            onClick={() => toggle(i)}
+            data-testid="warmup-set"
+            className={cx(
+              "num rounded-xl border px-2.5 py-1.5 text-[13px] font-semibold transition",
+              done.includes(i) ? "border-accent bg-accent/15 text-accent" : "border-line text-ink-2",
+            )}
+          >
+            {fmt(s.weightKg, 1)} × {s.reps}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -216,6 +216,8 @@ model UserPreferences {
   tourDone             Boolean   @default(false) @map("tour_done")
   /// Последнее просмотренное обновление в «Что нового» (id из packages/shared/src/releases.ts).
   seenRelease          String?   @map("seen_release")
+  /// Таймер отдыха между подходами, секунды; 0 — как в программе (по умолчанию 2,5 мин).
+  restTimerSec         Int       @default(150) @map("rest_timer_sec")
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

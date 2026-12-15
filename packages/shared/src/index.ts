@@ -16,3 +16,4 @@ export * from "./exercise-media.js";
 export * from "./news.js";
 export * from "./route.js";
 export * from "./releases.js";
+export * from "./workout-extras.js";

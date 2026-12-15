@@ -1,6 +1,8 @@
 import {
   EXERCISES,
   alternativesQuerySchema,
+  programDayParamsSchema,
+  programDayUpdateSchema,
   programReplaceSchema,
   workoutFinishSchema,
   workoutSetCreateSchema,
@@ -12,6 +14,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
   addSet,
+  allowedExerciseIds,
+  updateProgramDay,
   currentSession,
   deleteSet,
   discardSession,
@@ -60,6 +64,23 @@ export const workoutRoutes: FastifyPluginAsyncZod = async (app) => {
     "/workouts/program/replace",
     { schema: { tags: ["workouts"], summary: "Заменить упражнение в программе на безопасную альтернативу", body: programReplaceSchema } },
     async (req) => replaceProgramExercise(app.db, req.userId, req.body),
+  );
+
+  app.get("/workouts/allowed-exercises", { schema: { tags: ["workouts"], summary: "Упражнения для своей программы (оборудование и ограничения здоровья)" } }, async (req) => ({
+    items: await allowedExerciseIds(app.db, req.userId),
+  }));
+
+  app.put(
+    "/workouts/program/days/:dayKey",
+    {
+      schema: {
+        tags: ["workouts"],
+        summary: "Своя программа: сохранить день целиком (упражнения, порядок, подходы, повторы, отдых)",
+        params: programDayParamsSchema,
+        body: programDayUpdateSchema,
+      },
+    },
+    async (req) => updateProgramDay(app.db, req.userId, req.params.dayKey, req.body),
   );
 
   // ───── Тренировка ─────

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { ExerciseDef } from "./exercises.js";
 import type { ExclusionReason, LoggedSet, ProgramDay, ProgramExercise, RecordKind, SetSuggestion, TrainingProgram } from "./training.js";
 import { WEEKDAYS, type Weekday } from "./enums.js";
+import type { WarmupStep } from "./workout-extras.js";
 
 const exerciseId = z.string().trim().min(1).max(60).regex(/^[a-z0-9_]+$/);
 const dayKey = z.string().trim().min(1).max(4).regex(/^[A-Z]$/);
@@ -46,6 +47,24 @@ export const workoutScheduleSchema = z.object({
 export type WorkoutScheduleInput = z.infer<typeof workoutScheduleSchema>;
 
 export const alternativesQuerySchema = z.object({ exerciseId });
+
+/** Своя программа: день целиком (порядок, упражнения, подходы, повторы/секунды, отдых). Границы проверяет normalizeProgramDay. */
+export const programDayUpdateSchema = z.object({
+  exercises: z
+    .array(
+      z.object({
+        exerciseId,
+        sets: z.number().int().min(1).max(10),
+        repsMin: z.number().int().min(1).max(600),
+        repsMax: z.number().int().min(1).max(600),
+        restSec: z.number().int().min(15).max(600),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+export type ProgramDayUpdateInput = z.infer<typeof programDayUpdateSchema>;
+export const programDayParamsSchema = z.object({ dayKey });
 
 // ───── Ответы ─────
 
@@ -129,6 +148,8 @@ export interface WorkoutSessionDto {
   beyondPlan: boolean;
   volumeKg: number | null;
   exercises: WorkoutExerciseDto[];
+  /** Разминка перед тренировкой (только у незавершённой): по упражнениям дня и ограничениям здоровья. */
+  warmup: WarmupStep[] | null;
   /** Новые рекорды — только в ответе на завершение. */
   records?: WorkoutRecordDto[];
   xpEarned?: number;
@@ -152,7 +173,13 @@ export interface WorkoutHistoryDto {
 
 export interface ExerciseAlternativesDto {
   exerciseId: string;
+  /** Вся группа мышц: сначала тот же тип движения, потом остальные. */
   alternatives: string[];
+}
+
+/** Упражнения, которые пользователь может поставить в свою программу (оборудование + здоровье). */
+export interface AllowedExercisesDto {
+  items: string[];
 }
 
 export type { ExclusionReason, ProgramDay, Weekday };

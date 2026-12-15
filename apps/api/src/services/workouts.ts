@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import {
-  alternativesFor,
+  allowedExercises,
   bestOf,
+  defaultDose,
+  groupAlternatives,
+  normalizeProgramDay,
+  warmupPlan,
+  type ProgramDayUpdateInput,
   generateProgram,
   getExercise,
   isExerciseAllowed,
@@ -186,36 +191,73 @@ export async function setTrainingSchedule(db: Db, userId: string, days: Weekday[
   return getActiveProgram(db, userId);
 }
 
-/** Безопасные замены упражнения по текущей анкете. */
+/** Безопасные замены упражнения по текущей анкете: вся группа мышц (тот же тип движения — первым). */
 export async function exerciseAlternatives(db: Db, userId: string, exerciseId: string): Promise<string[]> {
   const src = await programInputFor(db, userId);
   if (!src) throw new AppError(409, "profile_incomplete", "Сначала пройдите анкету");
-  return alternativesFor(exerciseId, src.input).map((e) => e.id);
+  return groupAlternatives(exerciseId, src.input).map((e) => e.id);
 }
 
-/** Ручная замена упражнения в программе — только на безопасную альтернативу того же типа. */
+/** Упражнения, которые можно поставить в свою программу (оборудование + ограничения здоровья). */
+export async function allowedExerciseIds(db: Db, userId: string): Promise<string[]> {
+  const src = await programInputFor(db, userId);
+  if (!src) throw new AppError(409, "profile_incomplete", "Сначала пройдите анкету");
+  return allowedExercises(src.input).map((e) => e.id);
+}
+
+async function activeProgramRow(db: Db, userId: string) {
+  const row = await db.trainingProgram.findFirst({ where: { userId, active: true } });
+  if (!row) throw notFound("program");
+  return { row, program: row.program as unknown as TrainingProgram };
+}
+
+/** Ручная замена упражнения в программе — на безопасное упражнение той же группы мышц. */
 export async function replaceProgramExercise(db: Db, userId: string, input: { dayKey: string; index: number; exerciseId: string }) {
   const src = await programInputFor(db, userId);
   if (!src) throw new AppError(409, "profile_incomplete", "Сначала пройдите анкету");
-  const row = await db.trainingProgram.findFirst({ where: { userId, active: true } });
-  if (!row) throw notFound("program");
-  const program = row.program as unknown as TrainingProgram;
+  const { row, program } = await activeProgramRow(db, userId);
   const day = program.days.find((d) => d.key === input.dayKey);
   const current = day?.exercises[input.index];
   if (!day || !current) throw notFound("exercise");
-  const allowed = alternativesFor(current.exerciseId, src.input).map((e) => e.id);
+  const allowed = groupAlternatives(current.exerciseId, src.input).map((e) => e.id);
   if (!allowed.includes(input.exerciseId)) {
-    throw new AppError(422, "exercise_not_allowed", "Это упражнение нельзя поставить сюда: другой тип движения, нет оборудования или есть ограничение по здоровью");
+    throw new AppError(422, "exercise_not_allowed", "Это упражнение нельзя поставить сюда: другая группа мышц, нет оборудования или есть ограничение по здоровью");
   }
   if (day.exercises.some((e, i) => i !== input.index && e.exerciseId === input.exerciseId)) {
     throw new AppError(409, "exercise_duplicate", "Это упражнение уже есть в тренировке");
   }
   const next = getExercise(input.exerciseId)!;
   const prev = getExercise(current.exerciseId)!;
-  // Дозировка сохраняется; если меняется тип (повторы ↔ время) — берём дозировку из новой генерации для этого упражнения.
+  // Дозировка сохраняется; если меняется тип (повторы ↔ время) или базовое ↔ изолирующее — дозировка по умолчанию.
   const dose: ProgramExercise =
-    next.mode === prev.mode ? { ...current, exerciseId: next.id } : { ...current, exerciseId: next.id, ...(next.mode === "time" ? { repsMin: 20, repsMax: 40 } : { repsMin: 8, repsMax: 12 }) };
+    next.mode === prev.mode && next.compound === prev.compound ? { ...current, exerciseId: next.id } : { ...current, ...defaultDose(next) };
   day.exercises[input.index] = dose;
+  await db.trainingProgram.update({ where: { id: row.id }, data: { program: program as unknown as Prisma.InputJsonValue, customized: true } });
+  return getActiveProgram(db, userId);
+}
+
+const DAY_ERRORS: Record<string, [number, string]> = {
+  unknown_exercise: [422, "Неизвестное упражнение"],
+  exercise_not_allowed: [422, "Это упражнение нельзя поставить: нет оборудования или есть ограничение по здоровью"],
+  exercise_duplicate: [409, "Упражнение повторяется в тренировке"],
+  too_few: [422, "В тренировке должно остаться хотя бы одно упражнение"],
+  too_many: [422, "Не больше 12 упражнений в тренировке"],
+  bad_dose: [422, "Проверьте подходы, повторы и отдых"],
+};
+
+/** Своя программа: пользователь собирает день сам (порядок, упражнения, дозировка); правила здоровья проверяются. */
+export async function updateProgramDay(db: Db, userId: string, dayKey: string, input: ProgramDayUpdateInput) {
+  const src = await programInputFor(db, userId);
+  if (!src) throw new AppError(409, "profile_incomplete", "Сначала пройдите анкету");
+  const { row, program } = await activeProgramRow(db, userId);
+  const day = program.days.find((d) => d.key === dayKey);
+  if (!day) throw notFound("day");
+  const r = normalizeProgramDay(input.exercises, src.input, day.exercises);
+  if (!r.ok) {
+    const [status, message] = DAY_ERRORS[r.error]!;
+    throw new AppError(status, r.error, message);
+  }
+  day.exercises = r.exercises;
   await db.trainingProgram.update({ where: { id: row.id }, data: { program: program as unknown as Prisma.InputJsonValue, customized: true } });
   return getActiveProgram(db, userId);
 }
@@ -306,7 +348,15 @@ async function sessionToDto(db: Tx, userId: string, row: SessionRow): Promise<Wo
     beyondPlan,
     volumeKg: row.volumeKg,
     exercises,
+    warmup: row.status === "in_progress" ? warmupPlan(plan.map((p) => p.exerciseId), await healthFlagsFor(db, userId)) : null,
   };
+}
+
+/** Флаги здоровья — только при согласии health_data (для разминки). */
+async function healthFlagsFor(db: Tx, userId: string): Promise<HealthFlag[]> {
+  if (!(await hasConsent(db, userId, "health_data"))) return [];
+  const h = await db.healthConstraint.findUnique({ where: { userId }, select: { flags: true } });
+  return (h?.flags ?? []) as HealthFlag[];
 }
 
 async function loadSession(db: Tx, userId: string, id: string): Promise<SessionRow> {

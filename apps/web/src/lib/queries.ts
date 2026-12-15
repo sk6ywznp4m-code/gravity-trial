@@ -20,6 +20,8 @@ import type {
   RecognitionConfirmInput,
   RecognitionDto,
   ExerciseAlternativesDto,
+  AllowedExercisesDto,
+  ProgramDayUpdateInput,
   ProgramReplaceInput,
   WorkoutFinishInput,
   WorkoutHistoryDto,
@@ -70,6 +72,7 @@ export const keys = {
   goals: ["goals"] as const,
   goalProposal: (h: string) => ["goal-proposal", h] as const,
   alternatives: (exerciseId: string) => ["workout-alternatives", exerciseId] as const,
+  allowedExercises: ["workout-allowed-exercises"] as const,
   reminders: ["reminders"] as const,
 };
 
@@ -324,6 +327,22 @@ export function useRegenerateProgram() {
     },
   });
 }
+export const useAllowedExercises = (enabled = true) =>
+  useQuery({ queryKey: keys.allowedExercises, queryFn: () => api<AllowedExercisesDto>("/workouts/allowed-exercises"), enabled, staleTime: 60_000 });
+
+/** Своя программа: сохранить день целиком. */
+export function useSaveProgramDay() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { dayKey: string; input: ProgramDayUpdateInput }) =>
+      api<WorkoutProgramResponse>(`/workouts/program/days/${v.dayKey}`, { method: "PUT", body: v.input }),
+    onSuccess: (d) => {
+      qc.setQueryData(keys.workoutProgram, d);
+      void qc.invalidateQueries({ queryKey: keys.home });
+    },
+  });
+}
+
 export function useReplaceExercise() {
   const qc = useQueryClient();
   return useMutation({

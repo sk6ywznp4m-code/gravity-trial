@@ -142,6 +142,22 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   Картинки — с сайтов источников, `referrerPolicy=no-referrer`.
 - Показываем только заголовок, анонс до 280 символов, картинку из ленты и ссылку на оригинал.
 
+## Дополнения тренировок (2026-12-15)
+
+- `packages/shared/src/workout-extras.ts`:
+  - группы мышц по типу движения (`exerciseGroup`), `allowedExercises` (оборудование + здоровье) и `groupAlternatives`;
+  - своя программа: `normalizeProgramDay` (границы, повторы, запреты здоровья, RPE не выше предела);
+  - разминка (`warmupPlan`), разминочные подходы (`warmupSets`);
+  - таймер отдыха (`REST_TIMER_DEFAULT_SEC` = 150, `restFor`).
+- API:
+  - `GET /v1/workouts/allowed-exercises`;
+  - `PUT /v1/workouts/program/days/:dayKey` (день целиком, программа помечается `customized`);
+  - `/v1/workouts/alternatives` возвращает всю группу мышц;
+  - в тренировке (`WorkoutSessionDto.warmup`) — разминка с учётом флагов здоровья (только при согласии `health_data`).
+- Веб:
+  - звонок — Web Audio (`lib/sound.ts`), разблокируется касанием при отметке подхода;
+  - время окончания отдыха, отметки разминки и разминочных подходов хранятся в `localStorage`.
+
 ## Обучение и «Что нового» (этап 4е)
 
 - `packages/shared/src/releases.ts`: список обновлений (id и дата, новые сверху), `unseenReleases`, `introToShow`
