@@ -131,6 +131,16 @@ describe("анкета и норма", () => {
     expect((await me()).preferences.tourDone).toBe(false);
   });
 
+  it("быстрый поиск еды по первым буквам слов", async () => {
+    const names = async (q: string) =>
+      (await ctx.app.inject({ method: "GET", url: `/v1/foods/search?q=${encodeURIComponent(q)}&limit=5`, headers: auth(tokenA) })).json<{ items: { nameRu: string }[] }>().items.map((i) => i.nameRu);
+    expect((await names("кур гру"))[0]).toMatch(/^Куриная грудка/);
+    expect((await names("гру кур"))[0]).toMatch(/^Куриная грудка/);
+    expect((await names("греч"))[0]).toMatch(/^Гречк/);
+    // середина слова по-прежнему находится, если по началу слов ничего нет
+    expect((await names("рудка")).some((n) => /грудка/i.test(n))).toBe(true);
+  });
+
   it("невалидная анкета — 400 с деталями", async () => {
     const r = await ctx.app.inject({ method: "POST", url: "/v1/profile/onboarding", headers: auth(tokenA), payload: { ...ONBOARDING, ageYears: 16 } });
     expect(r.statusCode).toBe(400);

@@ -277,7 +277,7 @@ export function AddFoodSheet({ open, onClose, date, mealType }: { open: boolean;
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    const id = setTimeout(() => setDebounced(q), 250);
+    const id = setTimeout(() => setDebounced(q), 150);
     return () => clearTimeout(id);
   }, [q]);
   useEffect(() => {

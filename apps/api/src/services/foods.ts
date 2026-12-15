@@ -1,4 +1,4 @@
-import { buildFoodSearchText, foodMatchScore, normalizeFoodText, type CustomFoodInput, type FoodDto, type NutritionSource, type WeightState } from "@form/shared";
+import { buildFoodSearchText, foodMatchScore, foodPrefixScore, normalizeFoodText, type CustomFoodInput, type FoodDto, type NutritionSource, type WeightState } from "@form/shared";
 import type { Db, Prisma } from "../db.js";
 import { notFound } from "../lib/errors.js";
 
@@ -36,16 +36,33 @@ async function favoriteSet(db: Db, userId: string): Promise<Set<string>> {
   return new Set(favs.map((f) => f.foodId));
 }
 
+/**
+ * Поиск продуктов и блюд. Сначала — по началу слов («кур гру» → «Куриная грудка»), это быстро и точно;
+ * если таких мало — добавляются совпадения внутри слов. Ранжирование: свои → избранные → совпадение с запросом → короче.
+ */
 export async function searchFoods(db: Db, userId: string, q: string, limit: number): Promise<FoodDto[]> {
   const terms = normalizeSearch(q).split(" ").filter(Boolean).slice(0, 5);
   const isBarcode = /^\d{8,14}$/.test(q.trim());
-  const where: Prisma.FoodProductWhereInput = {
-    ...visibleFoodsWhere(userId),
-    ...(isBarcode ? { barcode: q.trim() } : { AND: terms.map((t) => ({ searchText: { contains: t } })) }),
-  };
-  const [rows, favs] = await Promise.all([db.foodProduct.findMany({ where, take: 300 }), favoriteSet(db, userId)]);
-  // Ранжирование: свои → избранные → лучше совпадает с запросом → короче название.
-  const score = (f: FoodRow) => (f.ownerId ? 4 : 0) + (favs.has(f.id) ? 2 : 0) + (isBarcode ? 0 : foodMatchScore(q, f.searchText).score);
+  const visible = visibleFoodsWhere(userId);
+  const favs = await favoriteSet(db, userId);
+  let rows: FoodRow[];
+  if (isBarcode) {
+    rows = await db.foodProduct.findMany({ where: { ...visible, barcode: q.trim() }, take: 50 });
+  } else {
+    if (!terms.length) return [];
+    // Поисковый текст — слова через пробел: начало слова = начало текста или « » + слово.
+    rows = await db.foodProduct.findMany({
+      where: { ...visible, AND: terms.map((t) => ({ OR: [{ searchText: { startsWith: t } }, { searchText: { contains: ` ${t}` } }] })) },
+      take: 2000,
+    });
+    if (rows.length < limit) {
+      const seen = new Set(rows.map((r) => r.id));
+      const more = await db.foodProduct.findMany({ where: { ...visible, AND: terms.map((t) => ({ searchText: { contains: t } })) }, take: 300 });
+      rows = [...rows, ...more.filter((r) => !seen.has(r.id))];
+    }
+  }
+  const score = (f: FoodRow) =>
+    (f.ownerId ? 4 : 0) + (favs.has(f.id) ? 2 : 0) + (isBarcode ? 0 : Math.max(foodMatchScore(q, f.searchText).score, foodPrefixScore(q, f.searchText)));
   const scores = new Map(rows.map((r) => [r.id, score(r)]));
   rows.sort((a, b) => scores.get(b.id)! - scores.get(a.id)! || a.nameRu.length - b.nameRu.length);
   return rows.slice(0, limit).map((r) => foodToDto(r, favs));

@@ -109,6 +109,43 @@ export function foodMatchScore(query: string, searchText: string): FoodMatchScor
   return best;
 }
 
+/**
+ * Быстрый поиск по началу слов: «кур гру» → «Куриная грудка», «греч» → «Гречка».
+ * Каждое слово запроса должно быть началом какого-то слова названия (или уточнения); порядок слов не важен.
+ * Выше — совпадения в начале названия, в том же порядке и без лишних слов. 0 — не подходит.
+ */
+export function foodPrefixScore(query: string, searchText: string): number {
+  const qs = normalizeFoodText(query).split(" ").filter(Boolean);
+  if (!qs.length) return 0;
+  const [namesPart = "", qualPart = ""] = searchText.split(QUAL_SEP.trim());
+  const quals = qualPart.split(" ").filter(Boolean);
+  let best = 0;
+  for (const name of namesPart.split(NAME_SEP.trim())) {
+    const words = name.trim().split(" ").filter(Boolean);
+    if (!words.length) continue;
+    const pool = [...words, ...quals];
+    const used = new Set<number>();
+    let sum = 0;
+    let ok = true;
+    for (const [qi, q] of qs.entries()) {
+      const idx = pool.findIndex((w, i) => !used.has(i) && w.startsWith(q));
+      if (idx < 0) {
+        ok = false;
+        break;
+      }
+      used.add(idx);
+      sum += idx < words.length ? 1 : 0.5; // в названии лучше, чем в уточнении
+      if (idx === qi) sum += 0.3; // тот же порядок слов
+      if (pool[idx] === q) sum += 0.2; // слово целиком
+    }
+    if (!ok) continue;
+    const startBonus = words[0]!.startsWith(qs[0]!) ? 1.5 : 0;
+    const extra = Math.max(0, words.filter((w) => !isStop(w)).length - qs.length);
+    best = Math.max(best, (sum / qs.length) * 7 + startBonus - extra * 0.4);
+  }
+  return best;
+}
+
 export interface FoodCandidate {
   searchText: string;
   nameRu: string;
