@@ -6,6 +6,7 @@ import { Bar, BarChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { DevAiBadge, aiErrorText, useAiGate } from "../../components/ai";
 import { MacroBar, MacroLine } from "../../components/nutrition-viz";
 import { PageHeader, Screen } from "../../components/Shell";
+import { WaterCard } from "../../components/WaterCard";
 import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, Segmented, Spinner, cx, useToast } from "../../components/ui";
 import { ApiError } from "../../lib/api";
 import { fmt, formatDate } from "../../lib/format";
@@ -245,6 +246,10 @@ export function NutritionScreen({ today }: { today: string }) {
               </div>
             )}
           </Card>
+
+          <div className="mt-3">
+            <WaterCard date={date} full />
+          </div>
 
           {MEAL_TYPES.map((m) => {
             const items = data.items.filter((i) => i.mealType === m);

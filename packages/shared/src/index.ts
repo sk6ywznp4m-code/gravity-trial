@@ -17,3 +17,4 @@ export * from "./news.js";
 export * from "./route.js";
 export * from "./releases.js";
 export * from "./workout-extras.js";
+export * from "./water.js";

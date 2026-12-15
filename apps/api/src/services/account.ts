@@ -20,6 +20,7 @@ export async function exportUserData(db: Db, userId: string) {
       favoriteFoods: true,
       meals: { include: { items: true } },
       activityDays: true,
+      waterEntries: true,
       recognitions: true,
       aiMessages: true,
       aiUsage: true,

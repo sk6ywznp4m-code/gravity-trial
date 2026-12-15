@@ -154,6 +154,7 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
         <div className="mt-2">
           <Toggle testId="toggle-animations" label={t("settings.animations")} checked={me.preferences.animationsEnabled} onChange={(v) => void savePrefs({ animationsEnabled: v })} />
           <Toggle label={t("settings.haptics")} checked={me.preferences.hapticsEnabled} onChange={(v) => void savePrefs({ hapticsEnabled: v })} />
+          <Toggle testId="toggle-water" label={t("settings.waterOnHome")} checked={me.preferences.waterTrackingEnabled} onChange={(v) => void savePrefs({ waterTrackingEnabled: v })} />
         </div>
       </Card>
 

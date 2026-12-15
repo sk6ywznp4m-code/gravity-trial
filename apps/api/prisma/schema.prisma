@@ -66,6 +66,7 @@ model User {
   meals            Meal[]
   mealItems        MealItem[]
   activityDays     ActivityDay[]
+  waterEntries     WaterEntry[]
   recognitions     FoodRecognition[]
   aiMessages       AiMessage[]
   aiUsage          AiUsage[]
@@ -209,7 +210,8 @@ model UserPreferences {
   theme                ThemePref @default(dark)
   animationsEnabled    Boolean   @default(true) @map("animations_enabled")
   hapticsEnabled       Boolean   @default(true) @map("haptics_enabled")
-  waterTrackingEnabled Boolean   @default(false) @map("water_tracking_enabled")
+  /// Карточка воды на главном экране.
+  waterTrackingEnabled Boolean   @default(true) @map("water_tracking_enabled")
   /// Фигура в иллюстрациях упражнений: auto (по полу из профиля), male, female.
   exerciseFigure       String    @default("auto") @map("exercise_figure")
   /// Обучение по кнопкам пройдено или пропущено (этап 4е).
@@ -447,6 +449,20 @@ model MealItem {
   @@index([mealId])
   @@index([userId, foodId])
   @@map("meal_items")
+}
+
+/// Выпитая вода: одна строка — одна порция (стакан, бутылка). Норма считается кодом в packages/shared/src/water.ts.
+model WaterEntry {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  localDate DateTime @map("local_date") @db.Date
+  amountMl  Int      @map("amount_ml")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, localDate])
+  @@map("water_entries")
 }
 
 // ───────────────────────────── Служебные ─────────────────────────────

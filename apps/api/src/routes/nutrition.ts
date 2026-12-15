@@ -8,6 +8,8 @@ import {
   mealItemCreateSchema,
   mealItemUpdateSchema,
   repeatMealSchema,
+  waterDayQuerySchema,
+  waterEntryCreateSchema,
 } from "@form/shared";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -40,6 +42,7 @@ import {
   targetToDto,
 } from "../services/nutrition-targets.js";
 import { todayFor } from "../services/time.js";
+import { addWater, deleteWater, getWaterDay } from "../services/water.js";
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -49,6 +52,31 @@ export const nutritionRoutes: FastifyPluginAsyncZod = async (app) => {
     const u = await app.db.user.findUniqueOrThrow({ where: { id: userId }, select: { timeZone: true } });
     return todayFor(u.timeZone);
   };
+
+  // ───── Вода ─────
+  app.get(
+    "/nutrition/water",
+    { schema: { tags: ["nutrition"], summary: "Вода за день: выпито, норма (с учётом тренировок), записи", querystring: waterDayQuerySchema } },
+    async (req) => getWaterDay(app.db, req.userId, req.query.date ?? (await today(req.userId))),
+  );
+
+  app.post(
+    "/nutrition/water",
+    { schema: { tags: ["nutrition"], summary: "Записать выпитую воду (мл)", body: waterEntryCreateSchema } },
+    async (req, reply) => {
+      const t = await today(req.userId);
+      if (req.body.date > t) throw badRequest("future_date", "Нельзя записать воду в будущем");
+      if (req.body.date < addDays(t, -400)) throw badRequest("too_old", "Слишком давняя дата");
+      reply.code(201);
+      return withIdempotency(app.db, req, reply, req.userId, 201, () => addWater(app.db, req.userId, req.body));
+    },
+  );
+
+  app.delete(
+    "/nutrition/water/:id",
+    { schema: { tags: ["nutrition"], summary: "Удалить запись о воде", params: idParam } },
+    async (req) => deleteWater(app.db, req.userId, req.params.id),
+  );
 
   // ───── Нормы ─────
   app.get(

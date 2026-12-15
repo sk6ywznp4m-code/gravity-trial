@@ -127,6 +127,46 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("diary-total-kcal")).toHaveText("365");
   });
 
+  test("вода: быстрые кнопки, своё количество, отмена, норма, карточка на главной", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/nutrition");
+    const card = page.getByTestId("water-card-full");
+    await expect(card.getByTestId("water-total")).toContainText(/^0 из [\d,]+ л$/);
+    await card.getByTestId("water-add-250").click();
+    await card.getByTestId("water-add-500").click();
+    await expect(card.getByTestId("water-total")).toContainText(/^0,75 из/);
+    await expect(card.getByTestId("water-entries").locator("li")).toHaveCount(2);
+
+    // Своё количество
+    await card.getByTestId("water-custom").click();
+    await page.getByTestId("water-custom-input").fill("5");
+    await expect(page.getByTestId("water-custom-save")).toBeDisabled();
+    await page.getByTestId("water-custom-input").fill("120");
+    await page.getByTestId("water-custom-save").click();
+    await expect(card.getByTestId("water-total")).toContainText(/^0,87 из/);
+
+    // Отмена последней записи
+    await card.getByTestId("water-undo").click();
+    await expect(card.getByTestId("water-total")).toContainText(/^0,75 из/);
+
+    // Пояснение нормы с оговоркой о врачах
+    await card.getByTestId("water-how").click();
+    await expect(page.getByTestId("water-how-text")).toContainText("30 мл");
+    await expect(page.getByTestId("water-how-text")).toContainText("врач");
+
+    // Сохраняется и видна на главной; карточку на главной можно скрыть
+    await page.reload();
+    await expect(page.getByTestId("water-card-full").getByTestId("water-total")).toContainText(/^0,75 из/);
+    await page.getByTestId("tab-home").click();
+    await expect(page.getByTestId("water-card").getByTestId("water-total")).toContainText(/^0,75 из/);
+    await openAsTelegramUser(page, USER, "#/settings");
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/me/preferences")), page.getByTestId("toggle-water").click()]);
+    await openAsTelegramUser(page, USER, "#/");
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await expect(page.getByTestId("water-card")).toHaveCount(0);
+    await openAsTelegramUser(page, USER, "#/settings");
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/me/preferences")), page.getByTestId("toggle-water").click()]);
+  });
+
   test("замер веса и ручная норма", async ({ page }) => {
     await openAsTelegramUser(page, USER, "#/progress");
     await page.getByTestId("add-measurement").click();

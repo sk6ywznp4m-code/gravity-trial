@@ -142,6 +142,14 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   Картинки — с сайтов источников, `referrerPolicy=no-referrer`.
 - Показываем только заголовок, анонс до 280 символов, картинку из ленты и ссылку на оригинал.
 
+## Вода и быстрый поиск еды (2026-12-15)
+
+- Вода: таблица `water_entries` (одна порция — одна строка, `local_date`, CHECK 10–2000 мл).
+  - Норма — `packages/shared/src/water.ts`: базовая из `nutrition_targets.water_ml` (30 мл/кг), иначе по последнему весу; плюс ≈ 0,5 л на час завершённых тренировок дня. Дневной предел записи 10 л.
+  - API: `GET /v1/nutrition/water?date=`, `POST /v1/nutrition/water` (Idempotency-Key), `DELETE /v1/nutrition/water/:id`.
+  - Веб: `components/WaterCard.tsx` — в «Питании» (с записями и пояснением нормы) и на главной (настройка `waterTrackingEnabled`).
+- Поиск еды: `foodPrefixScore` (`food-match.ts`) — начала слов в любом порядке; сервер ищет по началам слов, при нехватке — по подстроке.
+
 ## Дополнения тренировок (2026-12-15)
 
 - `packages/shared/src/workout-extras.ts`:

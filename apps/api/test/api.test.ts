@@ -426,3 +426,46 @@ describe("демо-режим", () => {
     expect(demoUser.telegramId).toBeNull();
   });
 });
+
+describe("вода", () => {
+  it("запись, норма, удаление, чужие записи недоступны, пределы", async () => {
+    const get = async (token: string) => (await ctx.app.inject({ method: "GET", url: `/v1/nutrition/water?date=${today()}`, headers: auth(token) })).json();
+    const add = (token: string, amountMl: number, date = today()) =>
+      ctx.app.inject({ method: "POST", url: "/v1/nutrition/water", headers: auth(token), payload: { date, amountMl } });
+
+    const empty = await get(tokenA);
+    expect(empty.totalMl).toBe(0);
+    expect(empty.baseMl).toBeGreaterThan(0);
+    expect(empty.targetMl).toBe(empty.baseMl + empty.workoutBonusMl);
+    expect(empty.source).toBe("calculated");
+
+    expect((await add(tokenA, 250)).statusCode).toBe(201);
+    const r = await add(tokenA, 500);
+    const day = r.json();
+    expect(day.totalMl).toBe(750);
+    expect(day.entries).toHaveLength(2);
+    expect(day.entries[0].localTime).toMatch(/^\d\d:\d\d$/);
+    expect(day.progress.leftMl).toBe(Math.max(0, day.targetMl - 750));
+
+    // Чужой пользователь не видит и не может удалить записи
+    const tokenC = await loginTelegram(ctx.app, 1077);
+    const other = await get(tokenC);
+    expect(other.totalMl, JSON.stringify(other)).toBe(0);
+    const id = day.entries[0].id as string;
+    expect((await ctx.app.inject({ method: "DELETE", url: `/v1/nutrition/water/${id}`, headers: auth(tokenC) })).statusCode).toBe(404);
+
+    const del = await ctx.app.inject({ method: "DELETE", url: `/v1/nutrition/water/${id}`, headers: auth(tokenA) });
+    expect(del.statusCode).toBe(200);
+    expect(del.json().totalMl).toBe(500);
+
+    // Ошибочные значения и будущее
+    expect((await add(tokenA, 5)).statusCode).toBe(400);
+    expect((await add(tokenA, 2500)).statusCode).toBe(400);
+    expect((await add(tokenA, 250, addDays(today(), 2))).statusCode).toBe(400);
+    // Дневной предел 10 л
+    for (let i = 0; i < 4; i++) expect((await add(tokenA, 2000)).statusCode).toBe(201);
+    const over = await add(tokenA, 2000);
+    expect(over.statusCode).toBe(400);
+    expect(over.json().error.code).toBe("water_day_limit");
+  });
+});

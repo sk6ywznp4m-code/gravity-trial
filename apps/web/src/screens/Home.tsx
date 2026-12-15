@@ -6,6 +6,7 @@ import { GoalHero } from "../components/GoalHero";
 import { ShortGoalRings } from "../components/ShortGoalRings";
 import { CalorieRing, MacroBar } from "../components/nutrition-viz";
 import { PageHeader, Screen } from "../components/Shell";
+import { WaterCard } from "../components/WaterCard";
 import { Badge, Card, CenterSpinner, ErrorState, IconButton, SectionTitle, cx } from "../components/ui";
 import { fmt, formatDate, greetingKey, longToday, signed } from "../lib/format";
 import { useGoals, useHome } from "../lib/queries";
@@ -170,6 +171,12 @@ export function HomeScreen({ navigate }: { navigate: (r: Route) => void }) {
           <p className="text-ink-3">{t("home.noData")}</p>
         )}
       </Card>
+
+      {me.preferences.waterTrackingEnabled && (
+        <div className="mt-3">
+          <WaterCard date={data.today} />
+        </div>
+      )}
 
       <SectionTitle>{t("home.nextWorkout")}</SectionTitle>
       <Card onClick={() => navigate(data.nextWorkout?.inProgressSessionId ? "workouts/active" : "workouts")} testId="home-workout">

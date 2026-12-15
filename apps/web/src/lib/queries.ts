@@ -1,5 +1,6 @@
 import type {
   DiaryDayDto,
+  WaterDayDto,
   FoodDto,
   HomeDto,
   ManualTargetsInput,
@@ -89,6 +90,24 @@ function useInvalidateNutrition() {
 
 export const useHome = () => useQuery({ queryKey: keys.home, queryFn: () => api<HomeDto>("/home") });
 export const useDiary = (date: string) => useQuery({ queryKey: keys.diary(date), queryFn: () => api<DiaryDayDto>(`/meals/day?date=${date}`) });
+// ───── Вода ─────
+export const useWater = (date: string) =>
+  useQuery({ queryKey: ["water", date], queryFn: () => api<WaterDayDto>(`/nutrition/water?date=${date}`) });
+export function useAddWater() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { date: string; amountMl: number }) =>
+      api<WaterDayDto>("/nutrition/water", { method: "POST", body: input, idempotencyKey: newIdempotencyKey() }),
+    onSuccess: (d) => qc.setQueryData(["water", d.date], d),
+  });
+}
+export function useDeleteWater() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<WaterDayDto>(`/nutrition/water/${id}`, { method: "DELETE" }),
+    onSuccess: (d) => qc.setQueryData(["water", d.date], d),
+  });
+}
 export const useStats = (from: string, to: string) =>
   useQuery({ queryKey: keys.stats(from, to), queryFn: () => api<NutritionStatsDto>(`/nutrition/stats?from=${from}&to=${to}`) });
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api<ProfileDto>("/profile") });
@@ -410,6 +429,8 @@ export function useFinishWorkout() {
       api<WorkoutSessionDto>(`/workouts/sessions/${v.sessionId}/finish`, { method: "POST", body: v.input }),
     onSuccess: () => {
       qc.setQueryData(keys.workoutCurrent, { session: null });
+      // Норма воды зависит от длительности тренировок дня.
+      void qc.invalidateQueries({ queryKey: ["water"] });
       inv();
     },
   });
