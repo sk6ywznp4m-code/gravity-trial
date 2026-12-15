@@ -3,28 +3,89 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
- * Главный экран: путь к долгосрочной цели — тропа к вершине горы (сцена рисуется кодом, SVG).
- * Огонёк-путник стоит там, где вы сейчас (прогресс цели), пустое кольцо — где по плану, флажки — этапы плана,
- * флаг на вершине — цель. При появлении — «камера» наезжает, путник поднимается по тропе, тропа подсвечивается.
- * Позже фон/путника можно заменить готовыми картинками (этап 4в, промты Г1–Г3 в docs/exercise-image-prompts.md).
+ * Главный экран: путь к долгосрочной цели — тропа к вершине горы.
+ * Фон, бегун (4 кадра) и фигура победителя — картинки Г1–Г3 (public/hero, промты в docs/exercise-image-prompts.md);
+ * тропа поверх фона — кривая по точкам, снятым с картинки. Бегун стоит там, где вы сейчас (прогресс цели),
+ * пустое кольцо — где по плану, флажки — этапы плана. При выполненной цели на вершине — фигура с поднятыми руками.
  */
 
 const W = 360;
 const H = 240;
 
-// Опорные точки тропы (серпантин по склону) → гладкая кривая Catmull-Rom.
+// Точки тропы, снятые с картинки фона (1536×1024 → 360×240), → гладкая кривая Catmull-Rom.
 const TRAIL: [number, number][] = [
-  [26, 200],
-  [95, 197],
-  [160, 189],
-  [210, 171],
-  [175, 151],
-  [205, 129],
-  [245, 112],
-  [232, 97],
-  [262, 78],
-  [275, 56],
-  [285, 38],
+  [70.3, 239.1],
+  [80.0, 231.7],
+  [80.2, 228.2],
+  [82.6, 224.5],
+  [87.7, 219.9],
+  [93.5, 215.1],
+  [99.2, 210.9],
+  [105.6, 207.4],
+  [112.6, 204.7],
+  [119.0, 202.7],
+  [124.1, 200.3],
+  [128.8, 197.2],
+  [133.5, 194.2],
+  [138.2, 191.6],
+  [142.9, 189.2],
+  [147.6, 187.6],
+  [152.3, 186.2],
+  [157.0, 184.3],
+  [161.4, 182.5],
+  [165.8, 180.7],
+  [170.7, 179.0],
+  [175.7, 177.8],
+  [180.5, 177.0],
+  [185.1, 176.2],
+  [189.8, 175.3],
+  [194.6, 174.3],
+  [199.2, 173.3],
+  [203.9, 172.1],
+  [208.1, 169.5],
+  [210.0, 165.3],
+  [210.0, 160.4],
+  [212.5, 155.4],
+  [218.6, 151.5],
+  [224.5, 149.4],
+  [229.3, 147.8],
+  [234.0, 145.4],
+  [237.5, 141.8],
+  [236.3, 136.9],
+  [230.9, 131.4],
+  [228.0, 127.2],
+  [231.7, 124.6],
+  [239.0, 122.2],
+  [244.5, 119.7],
+  [246.1, 117.4],
+  [242.9, 114.4],
+  [238.0, 110.2],
+  [239.2, 106.3],
+  [244.8, 103.2],
+  [248.6, 100.4],
+  [242.8, 97.5],
+  [234.1, 93.8],
+  [244.2, 90.7],
+  [252.4, 88.4],
+  [244.2, 85.5],
+  [239.5, 83.0],
+  [248.4, 79.0],
+  [254.3, 76.6],
+  [258.3, 74.8],
+  [253.1, 71.7],
+  [246.6, 69.8],
+  [254.3, 66.1],
+  [260.2, 62.8],
+  [264.8, 60.0],
+  [257.8, 56.7],
+  [249.6, 54.8],
+  [246.1, 55.8],
+  [249.6, 52.0],
+  [253.1, 46.9],
+  [255.9, 43.4],
+  [257.8, 39.4],
+  [259.0, 35.2],
+  [258.8, 30.0],
 ];
 
 function catmullRom(pts: [number, number][]): string {
@@ -45,15 +106,16 @@ const TRAIL_D = catmullRom(TRAIL);
 // Детерминированные «звёзды».
 const STARS = Array.from({ length: 46 }, (_, i) => {
   const r = (n: number) => ((Math.sin(i * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
-  return { x: r(1) * W, y: r(2) * 120, s: 0.4 + r(3) * 1.1, d: r(4) * 4, k: 2.5 + r(5) * 3 };
-});
+  return { x: r(1) * W, y: r(2) * 70, s: 0.4 + r(3) * 0.9, d: r(4) * 4, k: 2.5 + r(5) * 3 };
+}).filter((st) => st.x < 205 || st.x > 300); // не поверх вершины
 
-const MAIN = "M 30 240 L 110 175 L 150 150 L 190 118 L 225 92 L 255 62 L 285 34 L 305 54 L 330 80 L 360 96 L 360 240 Z";
-const SHADE = "M 285 34 L 305 54 L 330 80 L 360 96 L 360 240 L 262 240 L 270 150 L 278 90 Z";
-const SNOW = "M 285 34 L 255 62 L 262 64 L 270 58 L 276 66 L 284 56 L 292 64 L 300 58 L 305 54 Z";
-const FAR = "M 0 150 L 40 118 L 72 132 L 110 96 L 150 128 L 185 108 L 215 126 L 250 100 L 300 130 L 360 104 L 360 240 L 0 240 Z";
-const MID = "M 0 186 L 36 160 L 70 176 L 104 150 L 132 170 L 150 162 L 150 240 L 0 240 Z";
-const FRONT = "M 0 230 C 60 222, 110 236, 170 234 S 280 238, 360 228 L 360 240 L 0 240 Z";
+const SUMMIT = { x: 258.8, y: 30 };
+
+// Спрайт бегуна: 4 кадра в ряд (550×180 → кадр 137,5×180).
+const RUN = { src: "/hero/runner.webp", w: 550, h: 180, frames: 4 };
+const WIN = { src: "/hero/victory.webp", w: 111, h: 200 };
+/** Перспектива: у подножия бегун крупнее, у вершины мельче. */
+const runnerH = (y: number) => 18 + (y / H) * 18;
 
 interface Pt {
   x: number;
@@ -115,6 +177,14 @@ export function GoalHero({ goal, animated }: GoalHeroProps) {
   const done = goal?.status === "completed" || target >= 1;
   const trailLit = len * shown;
 
+  // Кадр бега идёт вместе с подъёмом; направление — по ходу тропы (серпантин то влево, то вправо).
+  const frame = Math.floor(shown * 90) % RUN.frames;
+  const ahead = at(Math.min(1, shown + 0.006));
+  const dir = ahead.x < me.x - 0.05 ? -1 : 1;
+  const rh = runnerH(me.y);
+  const fw = (rh * (RUN.w / RUN.frames)) / RUN.h;
+  const winH = 27;
+
   // «Хвост» искр за путником.
   const tail = animated && shown > 0.01 ? [0.012, 0.024, 0.036, 0.05].map((dt, i) => ({ ...at(Math.max(0, shown - dt)), o: 0.55 - i * 0.12, r: 2.6 - i * 0.45 })) : [];
 
@@ -127,31 +197,6 @@ export function GoalHero({ goal, animated }: GoalHeroProps) {
         aria-label={goal ? t(`goalPlan.horizonLong.${goal.horizon}`) : t("goalPlan.homeTitle")}
       >
         <defs>
-          <linearGradient id="gh-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#040a12" />
-            <stop offset="0.55" stopColor="#0a2233" />
-            <stop offset="1" stopColor="#11506a" />
-          </linearGradient>
-          <radialGradient id="gh-moon" cx="0.18" cy="0.2" r="0.35">
-            <stop offset="0" stopColor="#bdf6ff" stopOpacity="0.55" />
-            <stop offset="0.25" stopColor="#22d8f0" stopOpacity="0.12" />
-            <stop offset="1" stopColor="#22d8f0" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="gh-aurora" x1="0" x2="1">
-            <stop offset="0" stopColor="#22d8f0" stopOpacity="0" />
-            <stop offset="0.35" stopColor="#22d8f0" stopOpacity="0.55" />
-            <stop offset="0.7" stopColor="#9b7bff" stopOpacity="0.45" />
-            <stop offset="1" stopColor="#9b7bff" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="gh-main" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#2a6b88" />
-            <stop offset="0.45" stopColor="#153c52" />
-            <stop offset="1" stopColor="#0a1d2a" />
-          </linearGradient>
-          <linearGradient id="gh-snow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#bdeefa" />
-          </linearGradient>
           <linearGradient id="gh-trail" x1="0" y1="1" x2="1" y2="0">
             <stop offset="0" stopColor="#22d8f0" />
             <stop offset="1" stopColor="#8ff3ff" />
@@ -168,33 +213,21 @@ export function GoalHero({ goal, animated }: GoalHeroProps) {
           </filter>
         </defs>
 
-        {/* Небо, свечение, звёзды, сияние */}
-        <rect width={W} height={H} fill="url(#gh-sky)" />
-        <rect width={W} height={H} fill="url(#gh-moon)" />
-        {STARS.map((s, i) => (
+        {/* Фон — картинка Г1; поверх — мерцающие звёзды и дымка */}
+        <image href="/hero/mountain.webp" x="0" y="0" width={W} height={H} preserveAspectRatio="xMidYMid slice" />
+        {STARS.map((st, i) => (
           <circle
             key={i}
-            cx={s.x}
-            cy={s.y}
-            r={s.s}
+            cx={st.x}
+            cy={st.y}
+            r={st.s}
             fill="#fff"
             className={animated ? "hero-twinkle" : undefined}
-            style={animated ? { animationDelay: `${s.d}s`, animationDuration: `${s.k}s` } : { opacity: 0.6 }}
+            style={animated ? { animationDelay: `${st.d}s`, animationDuration: `${st.k}s` } : { opacity: 0.5 }}
           />
         ))}
-        <g className={animated ? "hero-aurora" : undefined} opacity="0.5" filter="url(#gh-blur)">
-          <path d="M -20 70 C 60 30, 120 90, 200 50 S 330 40, 380 60 L 380 80 C 300 70, 240 100, 180 80 S 40 70, -20 95 Z" fill="url(#gh-aurora)" />
-        </g>
-
-        {/* Горы */}
-        <path d={FAR} fill="#0d2738" opacity="0.9" />
-        <ellipse cx="120" cy="150" rx="120" ry="10" fill="#bdeefa" opacity="0.07" filter="url(#gh-blur)" className={animated ? "hero-fog" : undefined} />
-        <path d={MAIN} fill="url(#gh-main)" />
-        <path d={SHADE} fill="#06131c" opacity="0.45" />
-        <path d={SNOW} fill="url(#gh-snow)" />
-        <path d="M 285 34 L 305 54 L 300 58 L 292 64 L 289 50 Z" fill="#7fb6c9" opacity="0.6" />
-        <path d={MID} fill="#0b2232" />
-        <ellipse cx="250" cy="196" rx="150" ry="12" fill="#bdeefa" opacity="0.06" filter="url(#gh-blur)" className={animated ? "hero-fog2" : undefined} />
+        <ellipse cx="90" cy="170" rx="120" ry="10" fill="#bdeefa" opacity="0.08" filter="url(#gh-blur)" className={animated ? "hero-fog" : undefined} />
+        <ellipse cx="300" cy="205" rx="140" ry="12" fill="#bdeefa" opacity="0.07" filter="url(#gh-blur)" className={animated ? "hero-fog2" : undefined} />
 
         {/* Тропа: вся (пунктир) и пройденная (свечение) */}
         <path ref={pathRef} d={TRAIL_D} fill="none" stroke="#ffffff" strokeOpacity="0.28" strokeWidth="1.6" strokeDasharray="3 5" strokeLinecap="round" />
@@ -227,31 +260,31 @@ export function GoalHero({ goal, animated }: GoalHeroProps) {
             );
           })}
 
-        {/* Вершина — цель */}
-        <g transform="translate(285 34)">
-          {done && animated && <circle r="16" fill="#ffd166" opacity="0.35" className="hero-pulse" />}
-          <line x1="0" y1="0" x2="0" y2="-24" stroke="#fff4d6" strokeWidth="1.6" />
-          <path d="M 0 -24 L 16 -19 L 0 -14 Z" fill="#ffd166" filter="url(#gh-glow)" className={animated ? "hero-wave" : undefined} />
-        </g>
+        {/* Вершина — цель (флаг нарисован на фоне) */}
+        {done && animated && <circle cx={SUMMIT.x} cy={SUMMIT.y - 6} r="16" fill="#ffd166" opacity="0.35" className="hero-pulse" />}
 
         {/* План: где должны быть */}
         {goal && len > 0 && planned > 0.01 && Math.abs(planned - shown) > 0.015 && (
           <circle cx={ghost.x} cy={ghost.y} r="5" fill="none" stroke="#ffffff" strokeOpacity="0.75" strokeWidth="1.3" strokeDasharray="2 2" data-testid="hero-planned" />
         )}
 
-        {/* Путник */}
+        {/* Бегун (кадр меняется по мере подъёма) или победитель на вершине */}
         {tail.map((p, i) => (
           <circle key={i} cx={p.x} cy={p.y} r={p.r} fill="#8ff3ff" opacity={p.o} />
         ))}
-        <g transform={`translate(${me.x} ${me.y})`} data-testid="hero-me">
-          {animated && <circle r="7" fill="none" stroke="#22d8f0" strokeWidth="1.4" className="hero-ring" />}
-          <circle r="6.5" fill="#22d8f0" opacity="0.35" filter="url(#gh-glow)" />
-          <circle r="4" fill="#22d8f0" filter="url(#gh-glow)" />
-          <circle r="1.8" fill="#ffffff" />
+        <g transform={`translate(${me.x} ${me.y})`} data-testid="hero-me" data-frame={done ? "win" : frame}>
+          {animated && !done && <ellipse rx="7" ry="2.4" fill="none" stroke="#22d8f0" strokeWidth="1.2" className="hero-ring" />}
+          <ellipse rx="6" ry="2" fill="#22d8f0" opacity="0.45" filter="url(#gh-glow)" />
+          {done ? (
+            <image href={WIN.src} x={(-WIN.w / WIN.h) * winH / 2} y={-winH + 2} width={(WIN.w / WIN.h) * winH} height={winH} />
+          ) : (
+            <g transform={dir < 0 ? "scale(-1 1)" : undefined}>
+              <svg x={-fw / 2} y={-rh} width={fw} height={rh} viewBox={`${frame * (RUN.w / RUN.frames)} 0 ${RUN.w / RUN.frames} ${RUN.h}`} overflow="hidden">
+                <image href={RUN.src} width={RUN.w} height={RUN.h} />
+              </svg>
+            </g>
+          )}
         </g>
-
-        {/* Передний план */}
-        <path d={FRONT} fill="#050e15" />
       </svg>
 
       {/* Подписи поверх сцены */}
