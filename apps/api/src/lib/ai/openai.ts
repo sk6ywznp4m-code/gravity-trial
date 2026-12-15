@@ -1,5 +1,9 @@
 import { AppError } from "../errors.js";
 import {
+  BODY_ASSESS_JSON_SCHEMA,
+  BODY_ASSESS_SYSTEM_PROMPT,
+  bodyAssessUserText,
+  parseBodyJson,
   FOOD_PARSE_JSON_SCHEMA,
   FOOD_PARSE_SYSTEM_PROMPT,
   foodParseUserText,
@@ -129,6 +133,32 @@ export function createOpenAiProvider(opts: OpenAiOptions): AiProvider {
       const msg = c.choices?.[0]?.message;
       if (msg?.refusal) throw new AppError(422, "ai_rejected", "ИИ отказался обрабатывать этот запрос.");
       return { result: parseFoodJson(msg?.content, aiBadResponse), usage: usageOf(model, c) };
+    },
+
+    async assessBody(input) {
+      const model = opts.visionModel;
+      const c = await request<ChatCompletion>("/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: BODY_ASSESS_SYSTEM_PROMPT },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: bodyAssessUserText(input) },
+                { type: "image_url", image_url: { url: input.imageDataUrl, detail: "auto" } },
+              ],
+            },
+          ],
+          response_format: { type: "json_schema", json_schema: { name: "body_assessment", strict: true, schema: BODY_ASSESS_JSON_SCHEMA } },
+        }),
+      });
+      const msg = c.choices?.[0]?.message;
+      if (msg?.refusal) throw new AppError(422, "ai_rejected", "ИИ отказался обрабатывать это фото.");
+      return { result: parseBodyJson(msg?.content, aiBadResponse), usage: usageOf(model, c) };
     },
 
     async chat({ system, messages }) {

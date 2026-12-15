@@ -1,6 +1,10 @@
 import { AppError } from "../errors.js";
 import { aiBadResponse, aiTimeoutError } from "./openai.js";
 import {
+  BODY_ASSESS_JSON_SCHEMA,
+  BODY_ASSESS_SYSTEM_PROMPT,
+  bodyAssessUserText,
+  parseBodyJson,
   FOOD_PARSE_JSON_SCHEMA,
   FOOD_PARSE_SYSTEM_PROMPT,
   foodParseUserText,
@@ -44,6 +48,7 @@ interface GeminiErrorBody {
 
 /** Схема ответа для Gemini: без типов-массивов ["string","null"]. */
 export const GEMINI_FOOD_SCHEMA = withoutNullableTypes(FOOD_PARSE_JSON_SCHEMA);
+const GEMINI_BODY_SCHEMA = withoutNullableTypes(BODY_ASSESS_JSON_SCHEMA);
 
 const BLOCKED = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY", "LANGUAGE"]);
 
@@ -188,6 +193,20 @@ export function createGeminiProvider(opts: GeminiOptions): AiProvider {
         if (e instanceof AppError) e.withInternalDetail(`gemini ${model} (finish ${res.candidates?.[0]?.finishReason ?? "?"}): ${e.internalDetail ?? e.code}`);
         throw e;
       }
+    },
+
+    async assessBody(input) {
+      const common = {
+        systemInstruction: { parts: [{ text: BODY_ASSESS_SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts: [{ text: bodyAssessUserText(input) }, dataUrlToPart(input.imageDataUrl)] }],
+      };
+      const { res, model } = await generateWithFallback(
+        opts.model,
+        (m) => ({ ...common, generationConfig: { responseMimeType: "application/json", responseJsonSchema: GEMINI_BODY_SCHEMA, temperature: 0.2, maxOutputTokens: 2048, ...thinking(m) } }),
+        { ...common, generationConfig: { responseMimeType: "application/json", temperature: 0.2 } },
+      );
+      if (res.candidates?.[0]?.finishReason === "MAX_TOKENS") throw aiBadResponse().withInternalDetail(`gemini ${model}: MAX_TOKENS`);
+      return { result: parseBodyJson(textOf(res), aiBadResponse), usage: usageOf(model, res) };
     },
 
     async chat({ system, messages }) {

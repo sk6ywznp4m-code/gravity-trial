@@ -367,3 +367,65 @@ describe("Gemini: запасные модели", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("оценка телосложения по фото — поставщики", () => {
+  const BODY_JSON = JSON.stringify({
+    isBodyVisible: true,
+    bodyFatLow: 16,
+    bodyFatHigh: 20,
+    confidence: 0.7,
+    observations: ["Плечи развиты хорошо"],
+    focusAreas: ["legs", "core"],
+    note: null,
+  });
+  const input = {
+    imageDataUrl: "data:image/jpeg;base64,AAAA",
+    view: "side",
+    context: { sex: "male", age: 34, heightCm: 180, weightKg: 82 },
+    locale: "ru" as const,
+  };
+
+  it("OpenAI: строгая схема, модель для изображений, данные анкеты в тексте", async () => {
+    const calls: Call[] = [];
+    const r = await provider(fakeFetch(200, { choices: [{ message: { content: BODY_JSON } }], usage: { prompt_tokens: 1000, completion_tokens: 80 } }, calls)).assessBody(input);
+    expect(r.result).toMatchObject({ bodyFatLow: 16, bodyFatHigh: 20, focusAreas: ["legs", "core"] });
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body.model).toBe("m-vision");
+    expect(body.response_format.json_schema.name).toBe("body_assessment");
+    expect(body.response_format.json_schema.strict).toBe(true);
+    expect(body.messages[0].content).toContain("без диагнозов");
+    expect(body.messages[1].content[0].text).toContain("Рост: 180 см");
+    expect(body.messages[1].content[0].text).toContain("сбоку");
+  });
+
+  it("Gemini: схема без nullable-типов, фото inlineData", async () => {
+    const calls: Call[] = [];
+    const r = await gemini(fakeFetch(200, geminiOk(BODY_JSON), calls)).assessBody(input);
+    expect(r.result.bodyFatHigh).toBe(20);
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(hasTypeArrays(body.generationConfig.responseJsonSchema)).toBe(false);
+    expect(body.contents[0].parts[1]).toEqual({ inlineData: { mimeType: "image/jpeg", data: "AAAA" } });
+    expect(body.systemInstruction.parts[0].text).toContain("телосложения");
+  });
+
+  it("некорректный ответ модели → ai_bad_response", async () => {
+    await expect(provider(fakeFetch(200, { choices: [{ message: { content: "{}" } }] })).assessBody(input)).rejects.toMatchObject({ code: "ai_bad_response" });
+  });
+
+  it("Claude: изображение отдельным блоком и схема ответа", async () => {
+    const calls: Call[] = [];
+    const f = (async (url: string | URL | Request, init: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return new Response(
+        JSON.stringify({ id: "m", type: "message", role: "assistant", model: "c-model", content: [{ type: "text", text: BODY_JSON }], stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 70 } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+    const r = await createAnthropicProvider({ apiKey: "a-key", model: "c-model", timeoutMs: 1000, maxRetries: 0, fetchImpl: f }).assessBody(input);
+    expect(r.result.focusAreas).toEqual(["legs", "core"]);
+    expect(r.usage).toEqual({ model: "c-model", inputTokens: 900, outputTokens: 70 });
+    const body = JSON.parse(calls[0]!.init.body as string);
+    expect(body.messages[0].content[0]).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/jpeg" } });
+    expect(body.output_config.format.type).toBe("json_schema");
+  });
+});

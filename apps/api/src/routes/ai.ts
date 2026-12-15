@@ -1,4 +1,5 @@
 import {
+  bodyPhotoSchema,
   coachMessageSchema,
   recognitionConfirmSchema,
   recognizePhotoSchema,
@@ -9,6 +10,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { Locale } from "../lib/ai/provider.js";
 import { aiStatus, recordUsage, requireAi } from "../services/ai-usage.js";
+import { assessBodyPhoto } from "../services/body-assessment.js";
 import { clearCoachMessages, listCoachMessages, sendCoachMessage } from "../services/coach.js";
 import {
   confirmRecognition,
@@ -109,6 +111,25 @@ export const aiRoutes: FastifyPluginAsyncZod = async (app) => {
     await discardRecognition(app.db, req.userId, req.params.id);
     return reply.code(204).send();
   });
+
+  // ───── Оценка телосложения по фото ─────
+  app.post(
+    "/body/assess",
+    {
+      bodyLimit: AI_MEDIA_BODY_LIMIT,
+      schema: {
+        tags: ["ai"],
+        summary: "Приблизительная оценка телосложения по фото (фото не сохраняется; нужны согласия ai_processing и body_photos)",
+        body: bodyPhotoSchema,
+      },
+    },
+    async (req) => {
+      const ai = await requireAi(app.db, app.config, app.ai, req.userId, "body");
+      const { assessment, usage } = await assessBodyPhoto(app.db, ai, req.userId, req.body, await localeOf(req.userId));
+      await recordUsage(app.db, req.userId, "body", ai.name, usage);
+      return { assessment };
+    },
+  );
 
   // ───── ИИ-тренер ─────
   app.get("/coach/messages", { schema: { tags: ["ai"], summary: "История чата с ИИ-тренером" } }, async (req) => ({

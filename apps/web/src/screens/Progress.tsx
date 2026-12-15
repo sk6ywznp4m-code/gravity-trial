@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BodyPhotoCard } from "../components/BodyPhoto";
 import { PageHeader, Screen } from "../components/Shell";
 import { Button, Card, CenterSpinner, Chip, IconButton, Label, NumberInput, SectionTitle, Segmented, Sheet, TextInput, useToast } from "../components/ui";
 import { ApiError } from "../lib/api";
@@ -112,7 +113,7 @@ function AddMeasurementSheet({ open, onClose, today }: { open: boolean; onClose:
           <>
             <Label>{t("progress.bodyFatSource")}</Label>
             <div className="flex flex-wrap gap-2">
-              {MEASUREMENT_SOURCES.filter((s) => s !== "calculated").map((s) => (
+              {MEASUREMENT_SOURCES.filter((s) => s !== "calculated" && s !== "ai_photo").map((s) => (
                 <Chip key={s} active={src === s} onClick={() => setSrc(s as Exclude<MeasurementSource, "calculated">)}>
                   {t(`sources.${s}`)}
                 </Chip>
@@ -178,6 +179,10 @@ export function ProgressScreen({ today }: { today: string }) {
           {metric === "bodyFatPct" && <p className="mt-2 text-[11px] text-ink-3">{t("progress.estimateNote")}</p>}
         </Card>
       )}
+
+      <div className="mt-3">
+        <BodyPhotoCard today={today} />
+      </div>
 
       <SectionTitle>{t("progress.calories")}</SectionTitle>
       <Card>

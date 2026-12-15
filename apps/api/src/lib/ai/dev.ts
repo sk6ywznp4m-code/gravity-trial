@@ -65,6 +65,23 @@ export const devProvider: AiProvider = {
     };
   },
 
+  async assessBody({ context }) {
+    // Детерминированный тестовый ответ: фото не анализируется.
+    const female = context.sex === "female";
+    return {
+      result: {
+        isBodyVisible: true,
+        note: "DEV: тестовый ответ, фото не анализировалось",
+        bodyFatLow: female ? 24 : 17,
+        bodyFatHigh: female ? 28 : 21,
+        confidence: 0.6,
+        observations: ["DEV: тестовое наблюдение о плечах", "DEV: тестовое наблюдение о корпусе"],
+        focusAreas: ["back", "core"],
+      },
+      usage,
+    };
+  },
+
   async transcribe() {
     return { text: "[DEV] 200 г гречки и куриная грудка 150 г", usage: { ...usage, audioSeconds: 3 } };
   },

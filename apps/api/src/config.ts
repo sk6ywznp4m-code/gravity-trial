@@ -70,6 +70,7 @@ const envSchema = z.object({
   AI_DAILY_LIMIT_COACH: z.coerce.number().int().min(0).default(30),
   AI_DAILY_LIMIT_RECOGNITION: z.coerce.number().int().min(0).default(20),
   AI_DAILY_LIMIT_TRANSCRIPTION: z.coerce.number().int().min(0).default(20),
+  AI_DAILY_LIMIT_BODY: z.coerce.number().int().min(0).default(3),
 
   // ── Лента новостей (этап 4г) ──
   /** Читать открытые новостные ленты. Пусто — включено только в production (в тестах и DEV сеть не трогаем). */

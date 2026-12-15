@@ -36,6 +36,7 @@ export function composeAiService(provider: AiProvider, transcriber: AiTranscribe
     name: provider.name,
     parseFood: (input) => provider.parseFood(input),
     chat: (input) => provider.chat(input),
+    assessBody: (input) => provider.assessBody(input),
     transcriber,
     processors: names.map((n) => PROCESSOR_NAMES[n]).filter((n): n is string => n !== null),
     dataUsedForTraining: freeGemini,

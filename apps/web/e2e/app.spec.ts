@@ -230,6 +230,32 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("recognition-item")).toHaveCount(2);
   });
 
+  test("ИИ: оценка тела по фото — отдельное согласие, черновик, сохранение в замеры по кнопке", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/progress");
+    await page.getByTestId("body-photo-start").click();
+    await expect(page.getByTestId("body-consent-sheet")).toContainText("не сохраняется");
+    await page.getByTestId("body-consent-agree").click();
+    await expect(page.getByTestId("body-tips-sheet")).toBeVisible();
+    await page.getByTestId("body-view-side").click();
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64");
+    await page.getByTestId("body-photo-input").setInputFiles({ name: "body.png", mimeType: "image/png", buffer: png });
+    const sheet = page.getByTestId("body-result-sheet");
+    await expect(sheet.getByTestId("body-fat-mid")).toContainText("19");
+    await expect(sheet.getByTestId("body-fat-range")).toContainText("17–21");
+    await expect(sheet).toContainText("Средний");
+    await expect(sheet).toContainText("не медицинское заключение");
+    await expect(sheet.getByTestId("body-focus")).toContainText("Спина");
+    await expect(sheet).toContainText("Тест"); // тестовый ИИ помечен
+    // Пока не нажата кнопка — в замерах ничего нет
+    await sheet.getByTestId("body-save").click();
+    await expect(sheet.getByTestId("body-save")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("measurement-row").filter({ hasText: "19%" })).toHaveCount(1);
+    // Согласие на фото тела видно и отзывается в настройках
+    await openAsTelegramUser(page, USER, "#/settings");
+    await expect(page.getByTestId("toggle-body-photos")).toHaveAttribute("aria-checked", "true");
+  });
+
   test("ИИ: черновик из бота открывается по ссылке", async ({ page }) => {
     await openAsTelegramUser(page, USER, "#/home");
     await expect(page.getByTestId("home-screen")).toBeVisible();

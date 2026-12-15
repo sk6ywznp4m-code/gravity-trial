@@ -142,6 +142,17 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   Картинки — с сайтов источников, `referrerPolicy=no-referrer`.
 - Показываем только заголовок, анонс до 280 символов, картинку из ленты и ссылку на оригинал.
 
+## Оценка тела по фото (2026-12-15)
+
+- `packages/shared/src/body-photo.ts`: проверка ответа ИИ (`normalizeAiBodyAssessment`: диапазон 3–60 %, ширина 2–12 п.п.),
+  категории % жира по таблице ACE (`bodyFatCategory`), состав тела и предупреждения (`buildBodyAssessment`).
+- ИИ: метод `assessBody` у всех поставщиков (Gemini, Claude, OpenAI, DEV); промпт и JSON-схема — `lib/ai/provider.ts`.
+  ИИ возвращает только диапазон, наблюдения и группы мышц; остальное считает код.
+- API: `POST /v1/body/assess` — `requireAi(kind "body")` + согласие `body_photos` + `recordUsage`; лимит `AI_DAILY_LIMIT_BODY` (3/день).
+  Фото не сохраняется. В замеры результат пишется обычным `POST /v1/measurements` с `bodyFatSource: "ai_photo"` по кнопке пользователя.
+- Миграция `body_photo`: значения `AiUsageKind.body`, `MeasurementSource.ai_photo`.
+- Веб: `components/BodyPhoto.tsx` (раздел «Прогресс»), переключатель согласия в Настройках.
+
 ## Вода и быстрый поиск еды (2026-12-15)
 
 - Вода: таблица `water_entries` (одна порция — одна строка, `local_date`, CHECK 10–2000 мл).

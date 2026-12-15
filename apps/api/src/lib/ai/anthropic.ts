@@ -12,6 +12,10 @@ import Anthropic, {
 import { AppError } from "../errors.js";
 import { aiBadResponse, aiTimeoutError } from "./openai.js";
 import {
+  BODY_ASSESS_JSON_SCHEMA,
+  BODY_ASSESS_SYSTEM_PROMPT,
+  bodyAssessUserText,
+  parseBodyJson,
   FOOD_PARSE_JSON_SCHEMA,
   FOOD_PARSE_SYSTEM_PROMPT,
   foodParseUserText,
@@ -50,6 +54,12 @@ function mapError(e: unknown): AppError {
   return new AppError(502, "ai_error", "ИИ временно недоступен. Попробуйте позже.").withInternalDetail(detail);
 }
 
+function imageBlock(dataUrl: string): Anthropic.ImageBlockParam {
+  const m = /^data:([^;,]+);base64,(.*)$/s.exec(dataUrl);
+  if (!m || !(IMAGE_TYPES as readonly string[]).includes(m[1]!)) throw new AppError(400, "bad_image", "Некорректное изображение");
+  return { type: "image", source: { type: "base64", media_type: m[1] as ImageType, data: m[2]! } };
+}
+
 export function createAnthropicProvider(opts: AnthropicOptions): AiProvider {
   const client = new Anthropic({
     apiKey: opts.apiKey,
@@ -82,11 +92,7 @@ export function createAnthropicProvider(opts: AnthropicOptions): AiProvider {
 
     async parseFood({ text, imageDataUrl, locale }) {
       const content: Anthropic.ContentBlockParam[] = [];
-      if (imageDataUrl) {
-        const m = /^data:([^;,]+);base64,(.*)$/s.exec(imageDataUrl);
-        if (!m || !(IMAGE_TYPES as readonly string[]).includes(m[1]!)) throw new AppError(400, "bad_image", "Некорректное изображение");
-        content.push({ type: "image", source: { type: "base64", media_type: m[1] as ImageType, data: m[2]! } });
-      }
+      if (imageDataUrl) content.push(imageBlock(imageDataUrl));
       content.push({ type: "text", text: foodParseUserText(text, locale) });
       const msg = await call({
         model: opts.model,
@@ -100,6 +106,21 @@ export function createAnthropicProvider(opts: AnthropicOptions): AiProvider {
       });
       if (msg.stop_reason === "max_tokens") throw aiBadResponse().withInternalDetail("anthropic: max_tokens");
       return { result: parseFoodJson(textOf(msg), aiBadResponse), usage: usageOf(msg) };
+    },
+
+    async assessBody(input) {
+      const msg = await call({
+        model: opts.model,
+        max_tokens: 16000,
+        system: BODY_ASSESS_SYSTEM_PROMPT,
+        messages: [{ role: "user", content: [imageBlock(input.imageDataUrl), { type: "text", text: bodyAssessUserText(input) }] }],
+        output_config: {
+          effort: "low",
+          format: { type: "json_schema", schema: withoutNullableTypes(BODY_ASSESS_JSON_SCHEMA) as Record<string, unknown> },
+        },
+      });
+      if (msg.stop_reason === "max_tokens") throw aiBadResponse().withInternalDetail("anthropic: max_tokens");
+      return { result: parseBodyJson(textOf(msg), aiBadResponse), usage: usageOf(msg) };
     },
 
     async chat({ system, messages }) {

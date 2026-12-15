@@ -196,6 +196,57 @@ describe("распознавание еды", () => {
   });
 });
 
+describe("оценка телосложения по фото", () => {
+  const assess = (t: string, view = "front") =>
+    ctx.app.inject({ method: "POST", url: "/v1/body/assess", headers: auth(t), payload: { image: PNG, view } });
+
+  it("нужны согласия ai_processing и body_photos; оценка — черновик, фото не сохраняется", async () => {
+    expect((await assess(noConsent)).json().error.code).toBe("ai_consent_required");
+    const before = await ctx.db.bodyMeasurement.count();
+    const r1 = await assess(token);
+    expect(r1.statusCode).toBe(403);
+    expect(r1.json().error.code).toBe("body_photos_consent_required");
+
+    await ctx.app.inject({ method: "POST", url: "/v1/consents", headers: auth(token), payload: { consents: [{ type: "body_photos", granted: true, version: "2026-12" }] } });
+    const r = await assess(token);
+    expect(r.statusCode).toBe(200);
+    const a = r.json().assessment;
+    expect(a.source).toBe("ai_estimate");
+    expect(a.isApproximate).toBe(true);
+    expect(a.photoStored).toBe(false);
+    // Тестовый ИИ для мужчины: 17–21 %, середина 19 → «average»; масса жира считается кодом от последнего веса.
+    expect(a.bodyFatPct).toEqual({ low: 17, high: 21, mid: 19 });
+    expect(a.category).toBe("average");
+    expect(a.composition.fatMassKg).toBeCloseTo((a.composition.weightKg * 19) / 100, 1);
+    expect(a.focusAreas).toEqual(["back", "core"]);
+    // В замеры ничего не записано автоматически, фото нигде не сохранено
+    expect(await ctx.db.bodyMeasurement.count()).toBe(before);
+    const usage = await ctx.db.aiUsage.findFirstOrThrow({ where: { kind: "body" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(usage)).not.toContain("base64");
+
+    // Пользователь сам сохраняет оценку в замеры с пометкой «оценка ИИ по фото»
+    const m = await ctx.app.inject({
+      method: "POST",
+      url: "/v1/measurements",
+      headers: auth(token),
+      payload: { date: today(), bodyFatPct: a.bodyFatPct.mid, bodyFatSource: "ai_photo" },
+    });
+    expect(m.statusCode).toBe(201);
+    expect(m.json().measurement.bodyFatSource).toBe("ai_photo");
+  });
+
+  it("неверный ракурс или формат — 400; дневной лимит — 429", async () => {
+    expect((await assess(token, "top")).statusCode).toBe(400);
+    expect((await ctx.app.inject({ method: "POST", url: "/v1/body/assess", headers: auth(token), payload: { image: "data:text/html;base64,AAAA" } })).statusCode).toBe(400);
+    // Лимит по умолчанию — 3 в день; одна оценка уже была
+    expect((await assess(token, "side")).statusCode).toBe(200);
+    expect((await assess(token, "back")).statusCode).toBe(200);
+    const over = await assess(token);
+    expect(over.statusCode).toBe(429);
+    expect(over.json().error.code).toBe("ai_limit_reached");
+  });
+});
+
 describe("ИИ-тренер", () => {
   it("отвечает и сохраняет историю; контекст содержит норму и ограничения здоровья", async () => {
     const r = await ctx.app.inject({ method: "POST", url: "/v1/coach/messages", headers: auth(token), payload: { text: "Что мне съесть на ужин?" } });

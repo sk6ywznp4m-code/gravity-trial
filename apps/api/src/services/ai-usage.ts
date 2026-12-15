@@ -7,7 +7,13 @@ import { AppError } from "../lib/errors.js";
 import { todayFor, toDbDate } from "./time.js";
 
 export function dailyLimit(config: AppConfig, kind: AiUsageKind): number {
-  return kind === "coach" ? config.AI_DAILY_LIMIT_COACH : kind === "recognition" ? config.AI_DAILY_LIMIT_RECOGNITION : config.AI_DAILY_LIMIT_TRANSCRIPTION;
+  const limits: Record<AiUsageKind, number> = {
+    coach: config.AI_DAILY_LIMIT_COACH,
+    recognition: config.AI_DAILY_LIMIT_RECOGNITION,
+    transcription: config.AI_DAILY_LIMIT_TRANSCRIPTION,
+    body: config.AI_DAILY_LIMIT_BODY,
+  };
+  return limits[kind];
 }
 
 async function userToday(db: Db, userId: string): Promise<string> {

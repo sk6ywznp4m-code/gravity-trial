@@ -8,6 +8,7 @@ import { Badge, Button, Card, CenterSpinner, IconButton, NumberInput, SectionTit
 import { api, ApiError, setToken } from "../lib/api";
 import { fmt } from "../lib/format";
 import { AiConsentSheet } from "../components/ai";
+import { BODY_PHOTOS_CONSENT_VERSION } from "../components/BodyPhoto";
 import { useSaveIntro, WhatsNewSheet } from "../components/Intro";
 import { keys, useAiStatus, usePlanPreview, useProfile, useRecalculateTargets, useSetManualTargets, useTarget } from "../lib/queries";
 import type { Route } from "../lib/router";
@@ -162,6 +163,12 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
       <Card className="!py-1">
         <Toggle testId="toggle-ai-consent" label={t("settings.aiConsent")} checked={aiStatus ? aiStatus.consentGiven : Boolean(me.consents.ai_processing?.granted)} onChange={(v) => void setAiConsent(v)} />
         <Toggle label={t("settings.healthConsent")} checked={Boolean(me.consents.health_data?.granted)} onChange={(v) => void setHealthConsent(v)} />
+        <Toggle
+          testId="toggle-body-photos"
+          label={t("settings.bodyPhotosConsent")}
+          checked={Boolean(me.consents.body_photos?.granted)}
+          onChange={(v) => void api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "body_photos", granted: v, version: BODY_PHOTOS_CONSENT_VERSION }] } }).then(setMe)}
+        />
         {me.consents.health_data?.granted && <p className="-mt-1 pb-2 text-[12px] text-ink-3">{t("settings.revokeHealth")}</p>}
         <Row label={<span className="flex items-center gap-2"><Download className="size-4" /> {t("settings.export")}</span>} onClick={() => void exportData()} testId="export-data" />
         <Row label={<span className="flex items-center gap-2 text-danger"><Trash2 className="size-4" /> {t("settings.deleteAccount")}</span>} onClick={() => setDeleting(true)} testId="delete-account" />

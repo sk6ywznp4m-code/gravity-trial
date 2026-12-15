@@ -18,3 +18,4 @@ export * from "./route.js";
 export * from "./releases.js";
 export * from "./workout-extras.js";
 export * from "./water.js";
+export * from "./body-photo.js";

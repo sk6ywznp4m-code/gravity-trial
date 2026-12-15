@@ -274,6 +274,8 @@ enum MeasurementSource {
   caliper
   professional
   calculated
+  /// Приблизительная оценка ИИ по фото
+  ai_photo
 }
 
 model BodyMeasurement {
@@ -578,6 +580,8 @@ enum AiUsageKind {
   coach
   recognition
   transcription
+  /// Оценка телосложения по фото
+  body
 }
 
 /// Учёт обращений к ИИ: дневные лимиты и контроль расходов.

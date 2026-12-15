@@ -67,6 +67,7 @@ export const MEASUREMENT_SOURCES = [
   "caliper",
   "professional", // замер специалиста
   "calculated", // расчёт приложением, а не измерение
+  "ai_photo", // приблизительная оценка ИИ по фото (не измерение)
 ] as const;
 export type MeasurementSource = (typeof MEASUREMENT_SOURCES)[number];
 
@@ -111,5 +112,5 @@ export const RECOGNITION_STATUSES = ["pending", "confirmed", "discarded"] as con
 export type RecognitionStatus = (typeof RECOGNITION_STATUSES)[number];
 
 /** Виды обращений к ИИ — для дневных лимитов и учёта расходов. */
-export const AI_USAGE_KINDS = ["coach", "recognition", "transcription"] as const;
+export const AI_USAGE_KINDS = ["coach", "recognition", "transcription", "body"] as const;
 export type AiUsageKind = (typeof AI_USAGE_KINDS)[number];

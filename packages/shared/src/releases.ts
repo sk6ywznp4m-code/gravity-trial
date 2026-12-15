@@ -4,6 +4,7 @@
  * Новое обновление: добавить запись в начало массива и тексты в ru.ts/en.ts.
  */
 export const RELEASES = [
+  { id: "body-photo", date: "2026-12-15" },
   { id: "water", date: "2026-12-15" },
   { id: "food-search", date: "2026-12-15" },
   { id: "workouts-plus", date: "2026-12-15" },
