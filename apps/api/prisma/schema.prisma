@@ -50,6 +50,9 @@ model User {
   /// Пользователь заблокировал бота (Telegram ответил 403): напоминания не шлём до нового /start.
   botBlockedAt     DateTime? @map("bot_blocked_at") @db.Timestamptz(3)
   lastSeenAt       DateTime? @map("last_seen_at") @db.Timestamptz(3)
+  /// Заблокирован администратором: вход и API недоступны.
+  blockedAt        DateTime? @map("blocked_at") @db.Timestamptz(3)
+  blockedReason    String?   @map("blocked_reason")
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -79,6 +82,8 @@ model User {
   notifications    NotificationDelivery[]
   idempotencyKeys  IdempotencyKey[]
   auditLogs        AuditLog[]
+  appSessions      AppSession[]
+  screenStats      ScreenStat[]
 
   @@map("users")
 }
@@ -220,6 +225,8 @@ model UserPreferences {
   seenRelease          String?   @map("seen_release")
   /// Таймер отдыха между подходами, секунды; 0 — как в программе (по умолчанию 2,5 мин).
   restTimerSec         Int       @default(150) @map("rest_timer_sec")
+  /// Собирать обезличенную статистику использования (время в приложении, экраны) — для улучшения приложения.
+  analyticsEnabled     Boolean   @default(true) @map("analytics_enabled")
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -465,6 +472,55 @@ model WaterEntry {
 
   @@index([userId, localDate])
   @@map("water_entries")
+}
+
+// ───────────────────────────── Статистика использования (админ-панель) ─────────────────────────────
+
+/// Сессия в приложении: от открытия до ухода. id генерирует клиент; время — только активное (экран виден).
+model AppSession {
+  id          String   @id @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  /// Локальная дата начала сессии по часовому поясу пользователя.
+  localDate   DateTime @map("local_date") @db.Date
+  platform    String   @default("unknown")
+  startedAt   DateTime @default(now()) @map("started_at") @db.Timestamptz(3)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  activeSec   Int      @default(0) @map("active_sec")
+  screenViews Int      @default(0) @map("screen_views")
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  screens ScreenStat[]
+
+  @@index([localDate])
+  @@index([userId, localDate])
+  @@map("app_sessions")
+}
+
+/// Время и просмотры по экранам внутри сессии.
+model ScreenStat {
+  sessionId String   @map("session_id") @db.Uuid
+  screen    String
+  userId    String   @map("user_id") @db.Uuid
+  localDate DateTime @map("local_date") @db.Date
+  seconds   Int      @default(0)
+  views     Int      @default(0)
+
+  session AppSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, screen])
+  @@index([localDate])
+  @@map("screen_stats")
+}
+
+/// Настройки приложения, которые администратор меняет без перезапуска (например, дневные лимиты ИИ).
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("app_settings")
 }
 
 // ───────────────────────────── Служебные ─────────────────────────────

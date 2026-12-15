@@ -60,3 +60,17 @@ export async function api<T>(
   }
   return data as T;
 }
+
+/**
+ * Фоновая отправка без ожидания ответа (статистика использования). `keepalive` позволяет
+ * дослать запрос, когда приложение сворачивают. Ошибки игнорируются.
+ */
+export function sendBeaconJson(path: string, body: unknown): void {
+  if (!token) return;
+  void fetch(`${BASE}/v1${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Client": "telegram-mini-app" },
+    body: JSON.stringify(body),
+    keepalive: true,
+  }).catch(() => undefined);
+}

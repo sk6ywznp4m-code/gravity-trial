@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AppError } from "../lib/errors.js";
 import { TelegramAuthError, validateInitData } from "../lib/telegram-auth.js";
 import { ensureDemoUser } from "../services/demo.js";
+import { promoteEnvAdmin } from "../services/admin.js";
 import { getMe, upsertTelegramUser } from "../services/users.js";
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -37,6 +38,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         throw e;
       }
       const user = await upsertTelegramUser(app.db, validated.user);
+      await promoteEnvAdmin(app.db, app.config, user.id, user.telegramId);
       return issue(user.id);
     },
   );

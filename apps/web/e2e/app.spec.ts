@@ -604,6 +604,52 @@ test.describe.serial("Fit AI — этапы 1–4б", () => {
     await expect(page.getByTestId("tour")).toHaveCount(0);
   });
 
+  test("админ-панель: статистика использования, пользователи, лимиты ИИ", async ({ page }) => {
+    await openAsTelegramUser(page, USER, "#/settings");
+    await page.getByTestId("open-admin").click();
+    await expect(page.getByTestId("admin-screen")).toBeVisible();
+    // Предыдущие сценарии этого пользователя уже записали время и экраны
+    await expect(page.getByTestId("kpi-dau")).toContainText("1");
+    await expect(page.getByTestId("chart-active")).toBeVisible();
+    await expect(page.getByTestId("admin-screens")).toContainText("Питание");
+    await expect(page.getByTestId("admin-features")).toContainText("Записей воды");
+    await page.getByTestId("admin-period-7").click();
+    await expect(page.getByTestId("admin-retention")).toContainText("D7");
+
+    await page.getByRole("tab", { name: "Пользователи" }).click();
+    await expect(page.getByTestId("admin-user-row").first()).toBeVisible();
+    await page.getByTestId("admin-search").fill("424242");
+    await expect(page.getByTestId("admin-user-row")).toHaveCount(1);
+    await page.getByTestId("admin-user-row").click();
+    const sheet = page.getByTestId("admin-user-sheet");
+    await expect(sheet).toContainText("ID 424242");
+    await expect(sheet.getByTestId("admin-user-features")).toContainText("Записей еды");
+    await expect(sheet).toContainText("ADMIN_TELEGRAM_IDS"); // свои права из переменной не снять
+    await expect(sheet.getByTestId("admin-block")).toHaveCount(0); // себя не заблокировать
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("tab", { name: "Управление" }).click();
+    await page.getByTestId("admin-limit-body").fill("5");
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/admin/settings/ai-limits") && r.ok()), page.getByTestId("admin-limits-save").click()]);
+    await page.reload();
+    await page.getByRole("tab", { name: "Управление" }).click();
+    await expect(page.getByTestId("admin-limit-body")).toHaveValue("5");
+    await page.getByTestId("admin-limit-body").fill("");
+    await Promise.all([page.waitForResponse((r) => r.url().includes("/admin/settings/ai-limits") && r.ok()), page.getByTestId("admin-limits-save").click()]);
+  });
+
+  test("админ-панель недоступна обычному пользователю", async ({ page }) => {
+    await page.route("https://telegram.org/**", (r) => r.fulfill({ body: "", contentType: "text/javascript" }));
+    await page.goto("/");
+    await page.getByTestId("dev-login").click();
+    await expect(page.getByTestId("home-screen")).toBeVisible();
+    await page.goto("/#/settings");
+    await expect(page.getByTestId("settings-screen")).toBeVisible();
+    await expect(page.getByTestId("open-admin")).toHaveCount(0);
+    await page.goto("/#/admin");
+    await expect(page.getByTestId("admin-screen")).toHaveCount(0);
+  });
+
   test("подделанная initData отклоняется", async ({ page }) => {
     await page.route("https://telegram.org/**", (r) => r.fulfill({ body: "", contentType: "text/javascript" }));
     await page.addInitScript(() => {

@@ -142,6 +142,18 @@ users ─┬─ auth_identities (provider, provider_user_id)        — спос
   Картинки — с сайтов источников, `referrerPolicy=no-referrer`.
 - Показываем только заголовок, анонс до 280 символов, картинку из ленты и ссылку на оригинал.
 
+## Админ-панель и статистика использования (2026-12-15)
+
+- Статистика: клиент (`apps/web/src/lib/analytics.ts`) раз в 30 с и при смене экрана шлёт `POST /v1/analytics/heartbeat`
+  (сессия, экран, активные секунды — только пока приложение видно). Таблицы `app_sessions`, `screen_stats`;
+  за сигнал засчитывается ≤ 90 с. Настройка `analyticsEnabled` отключает сбор.
+- Доступ: роль `admin` (`ADMIN_TELEGRAM_IDS` → выдаётся при входе; или выдача в панели). `requireAdmin` на всех `/v1/admin/*`.
+- API: `GET /v1/admin/overview?days=7|30|90` (DAU/WAU/MAU, сессии, время, экраны, платформы, функции, ИИ, удержание D1/D7/D30),
+  `GET /v1/admin/users` (поиск, сортировка), `GET /v1/admin/users/:id`, `POST …/block`, `POST …/role`,
+  `GET /v1/admin/settings`, `PUT /v1/admin/settings/ai-limits` (таблица `app_settings`, кэш 30 с, действует без перезапуска).
+- Расчёты (удержание, ряды по дням, активные в окне) — `packages/shared/src/analytics.ts`.
+- Веб: `screens/Admin.tsx` (лениво загружается), вход — Настройки → «Админ-панель» (видна только администраторам).
+
 ## Оценка тела по фото (2026-12-15)
 
 - `packages/shared/src/body-photo.ts`: проверка ответа ИИ (`normalizeAiBodyAssessment`: диапазон 3–60 %, ширина 2–12 п.п.),

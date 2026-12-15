@@ -34,6 +34,7 @@ export default defineConfig({
         AUTH_RATE_LIMIT_PER_MINUTE: "1000",
         REDIS_URL: "",
         LOG_LEVEL: "warn",
+        ADMIN_TELEGRAM_IDS: "424242",
       },
     },
     {

@@ -86,6 +86,8 @@ export const preferencesSchema = z.object({
   animationsEnabled: z.boolean().optional(),
   hapticsEnabled: z.boolean().optional(),
   waterTrackingEnabled: z.boolean().optional(),
+  /** Собирать статистику использования (время в приложении, экраны). */
+  analyticsEnabled: z.boolean().optional(),
   exerciseFigure: z.enum(EXERCISE_FIGURES).optional(),
   /** Обучение по кнопкам пройдено или пропущено. */
   tourDone: z.boolean().optional(),

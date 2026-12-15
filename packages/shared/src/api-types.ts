@@ -38,6 +38,7 @@ export interface MeDto {
     animationsEnabled: boolean;
     hapticsEnabled: boolean;
     waterTrackingEnabled: boolean;
+    analyticsEnabled: boolean;
     exerciseFigure: ExerciseFigure;
     tourDone: boolean;
     seenRelease: string | null;
@@ -47,6 +48,8 @@ export interface MeDto {
   exerciseFigure: Sex;
   consents: Partial<Record<ConsentType, { granted: boolean; version: string; at: string }>>;
   plan: "free" | "pro";
+  /** Доступна админ-панель. */
+  isAdmin: boolean;
 }
 
 export interface ProfileDto extends Partial<OnboardingInput> {

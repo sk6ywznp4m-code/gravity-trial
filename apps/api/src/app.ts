@@ -141,8 +141,9 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     } catch {
       throw new AppError(401, "unauthorized", "Invalid or expired token");
     }
-    const exists = await db.user.findUnique({ where: { id: req.userId }, select: { id: true } });
+    const exists = await db.user.findUnique({ where: { id: req.userId }, select: { id: true, blockedAt: true } });
     if (!exists) throw new AppError(401, "unauthorized", "Account not found");
+    if (exists.blockedAt) throw new AppError(403, "account_blocked", "Аккаунт заблокирован администратором");
   });
 
   app.setErrorHandler((err: FastifyError | AppError | Error, req, reply) => {

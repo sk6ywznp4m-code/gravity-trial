@@ -1,3 +1,4 @@
+import { resetAppSettingsCache } from "../src/services/app-settings.js";
 import { config as loadEnv } from "dotenv";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
@@ -56,8 +57,10 @@ export async function resetDb(db: Db) {
   await db.$executeRawUnsafe(
     `TRUNCATE TABLE news_items, goal_rewards, goal_plans, notification_deliveries, reminder_settings, workout_sets, workout_sessions, training_programs, ai_usage, ai_messages, food_recognitions, audit_logs, idempotency_keys, activity_days, meal_items, meals, favorite_foods, food_products,
      nutrition_targets, body_measurements, consents, health_constraints, user_preferences, user_goals, user_profiles,
+     water_entries, screen_stats, app_sessions, app_settings,
      auth_identities, users RESTART IDENTITY CASCADE`,
   );
+  resetAppSettingsCache();
 }
 
 export function initDataFor(userId: number, extra: Record<string, unknown> = {}, authDate = Math.floor(Date.now() / 1000)) {

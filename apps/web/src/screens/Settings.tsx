@@ -170,6 +170,8 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
           onChange={(v) => void api<MeDto>("/consents", { method: "POST", body: { consents: [{ type: "body_photos", granted: v, version: BODY_PHOTOS_CONSENT_VERSION }] } }).then(setMe)}
         />
         {me.consents.health_data?.granted && <p className="-mt-1 pb-2 text-[12px] text-ink-3">{t("settings.revokeHealth")}</p>}
+        <Toggle testId="toggle-analytics" label={t("settings.analytics")} checked={me.preferences.analyticsEnabled} onChange={(v) => void savePrefs({ analyticsEnabled: v })} />
+        <p className="-mt-1 pb-2 text-[12px] text-ink-3">{t("settings.analyticsHint")}</p>
         <Row label={<span className="flex items-center gap-2"><Download className="size-4" /> {t("settings.export")}</span>} onClick={() => void exportData()} testId="export-data" />
         <Row label={<span className="flex items-center gap-2 text-danger"><Trash2 className="size-4" /> {t("settings.deleteAccount")}</span>} onClick={() => setDeleting(true)} testId="delete-account" />
       </Card>
@@ -188,6 +190,15 @@ export function SettingsScreen({ navigate }: { navigate: (r: Route) => void }) {
         <Row label={t("intro.whatsNew.title")} onClick={() => setWhatsNewOpen(true)} testId="open-whats-new" />
       </Card>
       <WhatsNewSheet open={whatsNewOpen} ids={RELEASES.map((r) => r.id)} onClose={() => setWhatsNewOpen(false)} />
+
+      {me.isAdmin && (
+        <>
+          <SectionTitle>{t("admin.title")}</SectionTitle>
+          <Card className="!py-1">
+            <Row label={t("admin.open")} onClick={() => navigate("admin")} testId="open-admin" />
+          </Card>
+        </>
+      )}
 
       <SectionTitle>{t("settings.about")}</SectionTitle>
       <p className="px-1 text-[13px] text-ink-3">{t("settings.disclaimer")}</p>

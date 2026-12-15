@@ -21,6 +21,7 @@ export async function exportUserData(db: Db, userId: string) {
       meals: { include: { items: true } },
       activityDays: true,
       waterEntries: true,
+      appSessions: { include: { screens: true } },
       recognitions: true,
       aiMessages: true,
       aiUsage: true,

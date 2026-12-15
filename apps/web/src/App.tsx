@@ -5,6 +5,7 @@ import { IntroHost } from "./components/Intro";
 import { BottomNav } from "./components/Shell";
 import { Splash } from "./components/Splash";
 import { Button, CenterSpinner, Spinner } from "./components/ui";
+import { useUsageTracking } from "./lib/analytics";
 import { isTabRoute, useHashRoute } from "./lib/router";
 import { devAuthAvailable, useSession } from "./lib/session";
 import { HomeScreen } from "./screens/Home";
@@ -21,6 +22,7 @@ import { RouteScreen } from "./screens/Route";
 
 // Экраны с графиками (Recharts) грузятся по требованию — главная открывается быстрее.
 const NutritionScreen = lazy(() => import("./screens/nutrition/Nutrition").then((m) => ({ default: m.NutritionScreen })));
+const AdminScreen = lazy(() => import("./screens/Admin").then((m) => ({ default: m.AdminScreen })));
 const ProgressScreen = lazy(() => import("./screens/Progress").then((m) => ({ default: m.ProgressScreen })));
 
 /** «Сегодня» по часовому поясу пользователя, с обновлением после полуночи. */
@@ -60,6 +62,7 @@ export function App() {
   const { status, me } = useSession();
   const [route, navigate] = useHashRoute();
   const today = useToday(me?.timeZone ?? "Europe/Moscow");
+  useUsageTracking(route, status === "ready" && Boolean(me?.onboardingCompleted) && (me?.preferences.analyticsEnabled ?? true));
 
   if (status === "loading")
     return (
@@ -86,6 +89,7 @@ export function App() {
       {route === "goals/new" && <GoalNewScreen navigate={navigate} />}
       {route === "news" && <NewsScreen />}
       {route === "route" && <RouteScreen />}
+      {route === "admin" && (me.isAdmin ? <AdminScreen /> : <HomeScreen navigate={navigate} />)}
       {isTabRoute(route) && <BottomNav route={route} onNavigate={navigate} />}
       {route === "home" && <IntroHost />}
     </Suspense>

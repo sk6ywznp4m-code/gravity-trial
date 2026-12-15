@@ -78,6 +78,10 @@ const envSchema = z.object({
   NEWS_REFRESH_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
   /** Сколько дней хранить новости. */
   NEWS_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+
+  // ── Админ-панель ──
+  /** Telegram ID администраторов через запятую. При входе им выдаются права администратора. */
+  ADMIN_TELEGRAM_IDS: z.string().optional().default(""),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {
@@ -88,6 +92,8 @@ export type AppConfig = z.infer<typeof envSchema> & {
   aiTranscriber: "gemini" | "groq" | "openai" | "dev" | null;
   /** Обновлять ленту новостей в этом процессе. */
   newsFetchEnabled: boolean;
+  /** Telegram ID администраторов из ADMIN_TELEGRAM_IDS. */
+  adminTelegramIds: Set<string>;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -108,6 +114,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     devAuthAllowed: cfg.DEV_AUTH_ENABLED && cfg.NODE_ENV !== "production",
     aiProvider,
     aiTranscriber: resolveAiTranscriber(cfg, aiProvider),
+    adminTelegramIds: new Set(
+      cfg.ADMIN_TELEGRAM_IDS.split(",")
+        .map((s) => s.trim())
+        .filter((s) => /^\d{1,20}$/.test(s)),
+    ),
     newsFetchEnabled: cfg.NEWS_FETCH_ENABLED ? ["true", "1"].includes(cfg.NEWS_FETCH_ENABLED) : cfg.NODE_ENV === "production",
   };
 }
