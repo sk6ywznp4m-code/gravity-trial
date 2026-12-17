@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+/*
+ * Дизайн-токены Fit AI. Цвета — через CSS-переменные, чтобы переключать тёмную/светлую тему
+ * атрибутом data-theme на <html>. Tailwind-классы (bg-bg, bg-card, text-ink, text-accent …)
+ * ссылаются на эти переменные.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-bg: var(--c-bg);
+  --color-card: var(--c-card);
+  --color-card-2: var(--c-card-2);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-ink-3: var(--c-ink-3);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-protein: var(--c-protein);
+  --color-fat: var(--c-fat);
+  --color-carbs: var(--c-carbs);
+  --color-warn: var(--c-warn);
+  --color-danger: var(--c-danger);
+  --radius-card: 22px;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+}
+
+:root,
+[data-theme="dark"] {
+  /* Палитра бренда Fit AI: тёмно-синий фон и неоново-голубой акцент (как на логотипе) */
+  --c-bg: #070b10;
+  --c-card: #111a22;
+  --c-card-2: #1a2530;
+  --c-line: #22303c;
+  --c-ink: #ffffff;
+  --c-ink-2: #a3b1be;
+  --c-ink-3: #687684;
+  --c-accent: #22d8f0;
+  --c-accent-ink: #00161c;
+  /* Белки — зелёные, чтобы не путать с голубым акцентом */
+  --c-protein: #5ee3a1;
+  --c-fat: #ffb86b;
+  --c-carbs: #c49bff;
+  --c-warn: #ffcf5c;
+  --c-danger: #ff6b6b;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --c-bg: #f1f5f8;
+  --c-card: #ffffff;
+  --c-card-2: #e9eff4;
+  --c-line: #dde5ec;
+  --c-ink: #070b10;
+  --c-ink-2: #536170;
+  --c-ink-3: #8a97a4;
+  /* В светлой теме голубой темнее — для контраста на белом; текст на акценте белый */
+  --c-accent: #08809e;
+  --c-accent-ink: #ffffff;
+  --c-protein: #1f9d5a;
+  --c-fat: #e58a1f;
+  --c-carbs: #8d5ce0;
+  --c-warn: #c58a00;
+  --c-danger: #e04848;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/*
+ * Фон приложения — размытый и затемнённый постер Fit AI (public/brand/background.webp).
+ * Карточки непрозрачные, поэтому фон не мешает читать. В светлой теме — только лёгкое голубое свечение.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(7 11 16 / 0.25) 0%, rgb(7 11 16 / 0.55) 45%, rgb(7 11 16 / 0.8) 100%),
+    url("/brand/background.webp") center top / cover no-repeat;
+}
+[data-theme="light"] body::before {
+  background: radial-gradient(120% 60% at 50% 0%, rgb(34 216 240 / 0.16), transparent 70%);
+}
+
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  font-feature-settings: "tnum" 1, "cv11" 1;
+}
+
+/* Safe area: Telegram 8+ отдаёт --tg-safe-area-inset-*, браузеры — env(). Берём максимум. */
+:root {
+  --safe-top: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)));
+  --nav-h: 68px;
+}
+
+.pt-safe {
+  padding-top: calc(var(--safe-top) + 12px);
+}
+.pb-nav {
+  padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 24px);
+}
+.pb-safe {
+  padding-bottom: calc(var(--safe-bottom) + 12px);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Пользователь отключил анимации в настройках или в системе */
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* ── Главная: сцена «путь к вершине» (GoalHero) ── */
+.hero-zoom {
+  animation: hero-zoom 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: 70% 30%;
+}
+@keyframes hero-zoom {
+  from { transform: scale(1.12); filter: brightness(0.6); }
+  to { transform: scale(1); filter: brightness(1); }
+}
+.hero-twinkle { animation: hero-twinkle 3s ease-in-out infinite; }
+@keyframes hero-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.95; }
+}
+.hero-aurora { animation: hero-aurora 14s ease-in-out infinite alternate; }
+@keyframes hero-aurora {
+  from { transform: translateX(-18px) scaleY(0.9); opacity: 0.35; }
+  to { transform: translateX(18px) scaleY(1.1); opacity: 0.6; }
+}
+.hero-fog { animation: hero-drift 18s ease-in-out infinite alternate; }
+.hero-fog2 { animation: hero-drift 24s ease-in-out infinite alternate-reverse; }
+@keyframes hero-drift {
+  from { transform: translateX(-30px); }
+  to { transform: translateX(30px); }
+}
+.hero-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-ring 1.8s ease-out infinite;
+}
+@keyframes hero-ring {
+  from { transform: scale(0.6); opacity: 0.9; }
+  to { transform: scale(2.4); opacity: 0; }
+}
+.hero-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: hero-ring 1.6s ease-out infinite;
+}
+.hero-wave {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: hero-wave 1.4s ease-in-out infinite;
+}
+@keyframes hero-wave {
+  0%, 100% { transform: skewY(0deg) scaleX(1); }
+  50% { transform: skewY(-6deg) scaleX(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-zoom, .hero-twinkle, .hero-aurora, .hero-fog, .hero-fog2, .hero-ring, .hero-pulse, .hero-wave { animation: none; }
+}
+
+/* ── Анимация упражнения: второй кадр плавно появляется и исчезает ── */
+.ex-f1 { animation: ex-swap 2.6s ease-in-out infinite; }
+@keyframes ex-swap {
+  0%, 35% { opacity: 0; }
+  50%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+[data-motion="off"] .ex-f1 { animation: none !important; opacity: 0; }

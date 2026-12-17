@@ -1,0 +1,494 @@
+# Каталог продуктов из USDA SR28 (public domain) с русскими названиями.
+# Значения на 100 г НЕ пишутся вручную: их берёт из таблицы USDA скрипт gen-usda-foods.ts по номеру NDB.
+#
+# Продукт:   key | ndb | состояние (r — сырой, c — приготовленный, s — как продаётся) | выход при варке | название RU | название EN | синонимы через запятую
+# Синонимы к базовому справочнику:  @ref | key | синонимы
+# Блюдо по рецепту:  = key | название RU | название EN | синонимы | состав (ndb:граммы, ref:key:граммы, water:граммы; *0.9 — выход готового блюда от массы сырья)
+#
+# ── Говядина ──
+beef_ribeye_raw|23153|r|0.72|Стейк рибай (сырой)|Ribeye steak, raw|рибай,говяжий стейк рибай,ribeye
+beef_ribeye_grilled|23100|c||Стейк рибай (жареный)|Ribeye steak, grilled|стейк,рибай,говяжий стейк,стейк из говядины,beef steak,steak,ribeye
+beef_tenderloin_cooked|23600|c||Говядина, вырезка (жареная)|Beef tenderloin, cooked|филе миньон,шатобриан,стейк из вырезки,говяжья вырезка,filet mignon,tenderloin steak
+beef_striploin_raw|13909|r|0.72|Стейк стриплойн (сырой)|Striploin steak, raw|стриплойн,нью-йорк стейк,new york strip
+beef_striploin_cooked|23606|c||Стейк стриплойн (жареный)|Striploin steak, cooked|стриплойн,нью-йорк стейк,new york strip,strip steak
+beef_sirloin_raw|23611|r|0.72|Говядина, огузок/сирлойн (сырой)|Top sirloin, raw|сирлойн,sirloin
+beef_sirloin_cooked|23610|c||Стейк сирлойн (жареный)|Top sirloin steak, cooked|сирлойн,топ сирлойн,sirloin steak
+beef_flank_raw|13068|r|0.72|Говядина, фланк (сырая)|Flank steak, raw|фланк,flank
+beef_flank_cooked|13070|c||Фланк стейк (жареный)|Flank steak, cooked|фланк,flank steak
+beef_tbone_raw|13235|r|0.72|Стейк ти-бон (сырой)|T-bone steak, raw|ти-бон,ти бон,t-bone
+beef_porterhouse_cooked|13232|c||Стейк портерхаус / ти-бон (жареный)|Porterhouse steak, cooked|портерхаус,ти-бон,ти бон,t-bone,porterhouse
+beef_brisket_raw|13023|r|0.7|Говядина, грудинка (сырая)|Beef brisket, raw|брискет,говяжья грудинка,brisket
+beef_brisket_cooked|13368|c||Говядина, грудинка (тушёная)|Beef brisket, braised|брискет,говяжья грудинка,brisket
+beef_chuck_cooked|13377|c||Говядина тушёная (лопатка)|Beef chuck, braised|тушёная говядина,говядина тушеная,гуляш из говядины,beef stew meat,pot roast
+beef_ground_95_raw|23557|r|0.75|Говяжий фарш 95/5 (сырой)|Ground beef 95% lean, raw|постный говяжий фарш
+beef_ground_85_raw|23567|r|0.75|Говяжий фарш 85/15 (сырой)|Ground beef 85% lean, raw|говяжий фарш
+beef_ground_80_raw|23572|r|0.72|Говяжий фарш 80/20 (сырой)|Ground beef 80% lean, raw|фарш,фарш говяжий
+beef_ground_90_cooked|23565|c||Говяжий фарш 90/10 (жареный)|Ground beef 90% lean, cooked|жареный фарш
+beef_ground_80_cooked|23570|c||Говяжий фарш 80/20 (жареный)|Ground beef 80% lean, cooked|фарш жареный,говяжий фарш жареный,ground beef
+beef_jerky|13350|s||Вяленая говядина|Dried beef|джерки,бастурма,jerky
+beef_liver_raw|13325|r|0.75|Печень говяжья (сырая)|Beef liver, raw|говяжья печень
+beef_liver_cooked|13327|c||Печень говяжья (жареная)|Beef liver, pan-fried|говяжья печень жареная,печень,beef liver
+beef_tongue_cooked|13340|c||Язык говяжий (отварной)|Beef tongue, cooked|говяжий язык,язык
+veal_raw|17099|r|0.72|Телятина (сырая)|Veal leg, raw|телятина
+veal_cooked|17098|c||Телятина (запечённая)|Veal leg, roasted|телятина
+# ── Свинина ──
+pork_tenderloin_raw|10218|r|0.75|Свиная вырезка (сырая)|Pork tenderloin, raw|свиная вырезка,вырезка свиная
+pork_tenderloin_cooked|10222|c||Свиная вырезка (запечённая)|Pork tenderloin, roasted|свиная вырезка,вырезка свиная,pork tenderloin
+pork_shoulder_raw|10070|r|0.72|Свиная лопатка/шея (сырая)|Pork shoulder, raw|свиная шея,свиная лопатка,шея свиная
+pork_shoulder_cooked|10071|c||Свинина запечённая (лопатка/шея)|Pork shoulder, roasted|свинина,свиная шея,свиная лопатка,свинина жареная,шашлык из свинины,шашлык,pork,roast pork
+pork_chop_cooked|10038|c||Свиная отбивная/корейка (жареная)|Pork loin chop, cooked|отбивная,свиная отбивная,свиной стейк,стейк из свинины,корейка,pork chop
+pork_ribs_raw|10088|r|0.7|Свиные рёбра (сырые)|Pork spareribs, raw|свиные ребра,ребрышки
+pork_ribs_cooked|10940|c||Свиные рёбра (запечённые)|Pork spareribs, roasted|свиные ребра,свиные ребрышки,ребрышки,ребра,спейр-рибс,ribs,spare ribs
+pork_belly_raw|10005|r|0.7|Свиная грудинка (сырая)|Pork belly, raw|свиная грудинка,грудинка,pork belly
+bacon_raw|10123|r|0.35|Бекон (сырой)|Bacon, raw|бекон
+bacon_cooked|10862|c||Бекон (жареный)|Bacon, pan-fried|бекон,жареный бекон,bacon
+pork_ground_raw|10972|r|0.75|Свиной фарш (сырой)|Ground pork, raw|свиной фарш
+pork_ground_cooked|10975|c||Свиной фарш (жареный)|Ground pork, cooked|свиной фарш,ground pork
+ham_sliced|07029|s||Ветчина|Ham, sliced|ветчина,окорок,ham
+ham_lean|07028|s||Ветчина постная (нарезка)|Ham, extra lean|постная ветчина
+salami|07072|s||Колбаса сырокопчёная / салями|Salami|салями,сырокопченая колбаса,сервелат,колбаса копченая,salami
+pepperoni|07057|s||Пепперони|Pepperoni|пепперони,pepperoni
+bologna|07008|s||Колбаса варёная|Bologna sausage|колбаса,докторская колбаса,варёная колбаса,вареная колбаса,мортаделла,bologna
+frankfurter|07022|s||Сосиски|Frankfurters|сосиска,сосиски,сардельки,hot dog sausage,frankfurter,wiener
+smoked_sausage|07075|s||Колбаски копчёные (полукопчёные)|Smoked sausage|полукопченая колбаса,копченые колбаски,охотничьи колбаски,колбаски,smoked sausage,kielbasa
+liver_pate|07055|s||Паштет печёночный|Liver pate|паштет,pate
+lard_salo|10165|s||Сало свиное|Pork fat (salo)|сало,шпик,salo
+# ── Баранина и другое мясо ──
+lamb_leg_raw|17013|r|0.72|Баранина, нога (сырая)|Lamb leg, raw|баранина
+lamb_leg_cooked|17014|c||Баранина (запечённая)|Lamb leg, roasted|баранина,ягнёнок,ягнятина,шашлык из баранины,lamb
+lamb_rack_cooked|17033|c||Каре ягнёнка (жареное)|Lamb rib, cooked|каре ягненка,бараньи ребра,lamb chops,rack of lamb
+lamb_ground_cooked|17225|c||Бараний фарш (жареный)|Ground lamb, cooked|бараний фарш,люля из баранины
+rabbit_raw|17177|r|0.75|Кролик (сырой)|Rabbit, raw|крольчатина,кролик
+rabbit_cooked|17179|c||Кролик (тушёный)|Rabbit, stewed|крольчатина,кролик,rabbit
+# ── Птица ──
+chicken_breast_fried|05063|c||Куриная грудка (жареная)|Chicken breast, fried|жареная куриная грудка,куриное филе жареное,чикен филе
+chicken_thigh_cooked|05094|c||Куриное бедро без кожи (запечённое)|Chicken thigh, roasted|куриное бедро,бедрышко,окорочок,chicken thigh
+chicken_wing_raw|05100|r|0.7|Куриные крылья (сырые)|Chicken wings, raw|крылышки,куриные крылья
+chicken_wing_cooked|05103|c||Куриные крылья (запечённые)|Chicken wings, roasted|крылышки,куриные крылышки,куриные крылья,крылья,chicken wings
+chicken_drumstick_raw|05066|r|0.72|Куриная голень (сырая)|Chicken drumstick, raw|голень,куриная ножка
+chicken_drumstick_cooked|05069|c||Куриная голень (запечённая)|Chicken drumstick, roasted|голень,куриная ножка,куриные ножки,drumstick
+chicken_whole_cooked|05009|c||Курица запечённая (с кожей)|Roast chicken|курица,курица гриль,запеченная курица,жареная курица,цыпленок,chicken,roast chicken
+chicken_ground_raw|05332|r|0.75|Куриный фарш (сырой)|Ground chicken, raw|куриный фарш
+chicken_ground_cooked|05333|c||Куриный фарш (жареный)|Ground chicken, cooked|куриный фарш,ground chicken
+turkey_breast_cooked|05220|c||Индейка, грудка (запечённая)|Turkey breast, roasted|индейка,филе индейки,грудка индейки,turkey
+chicken_liver_raw|05027|r|0.8|Куриная печень (сырая)|Chicken liver, raw|куриная печень
+chicken_liver_cooked|05661|c||Куриная печень (жареная)|Chicken liver, pan-fried|куриная печень,печень куриная,chicken liver
+duck_raw|05141|r|0.7|Утка, мясо (сырое)|Duck meat, raw|утка,утиное филе
+duck_cooked|05140|c||Утка запечённая (с кожей)|Roast duck|утка,утиная грудка,утка по-пекински,duck
+nuggets|22974|c||Куриные наггетсы|Chicken nuggets|наггетсы,nuggets
+chicken_tenders|21401|c||Куриные стрипсы (в панировке)|Chicken tenders|стрипсы,куриные стрипсы,курица в панировке,chicken strips,chicken tenders
+fried_chicken_pieces|21229|c||Курица жареная в панировке|Fried chicken pieces|крылья в панировке,курица в кляре,фрайд чикен,fried chicken
+# ── Рыба ──
+salmon_cooked|15237|c||Лосось (запечённый/жареный)|Salmon, cooked|лосось,семга,сёмга,стейк лосося,salmon
+salmon_wild_raw|15076|r|0.8|Лосось дикий (сырой)|Wild salmon, raw|дикий лосось
+salmon_wild_cooked|15209|c||Лосось дикий (запечённый)|Wild salmon, cooked|дикий лосось
+sockeye_raw|15085|r|0.8|Нерка (сырая)|Sockeye salmon, raw|нерка
+sockeye_cooked|15086|c||Нерка (запечённая)|Sockeye salmon, cooked|нерка,sockeye
+salmon_canned|15260|s||Горбуша консервированная|Pink salmon, canned|горбуша консервы,консервы лосось
+pink_salmon_raw|15083|r|0.8|Горбуша (сырая)|Pink salmon, raw|горбуша
+salmon_smoked|15077|s||Лосось слабосолёный / копчёный|Smoked salmon|слабосоленый лосось,малосольная семга,копченый лосось,семга соленая,семга слабосоленая,лосось слабосоленый,smoked salmon,lox
+tuna_raw|15117|r|0.8|Тунец (сырой)|Tuna, raw|тунец,стейк тунца
+tuna_cooked|15118|c||Тунец (жареный)|Tuna, cooked|стейк тунца,тунец,tuna steak
+tuna_canned_oil|15119|s||Тунец консервированный в масле|Tuna, canned in oil|тунец в масле
+cod_cooked|15016|c||Треска (запечённая/отварная)|Cod, cooked|треска,cod
+pollock_raw|15266|r|0.8|Минтай (сырой)|Pollock, raw|минтай
+pollock_cooked|15267|c||Минтай (приготовленный)|Pollock, cooked|минтай,pollock
+mackerel_raw|15046|r|0.8|Скумбрия (сырая)|Mackerel, raw|скумбрия
+mackerel_cooked|15047|c||Скумбрия (запечённая)|Mackerel, cooked|скумбрия,mackerel
+herring_raw|15039|r|0.8|Сельдь (сырая)|Herring, raw|сельдь
+herring_pickled|15041|s||Сельдь маринованная/солёная|Pickled herring|селедка,сельдь,селёдка,herring
+trout_raw|15114|r|0.8|Форель (сырая)|Trout, raw|форель
+trout_cooked|15219|c||Форель (запечённая)|Trout, cooked|форель,trout
+carp_cooked|15009|c||Карп (приготовленный)|Carp, cooked|карп,сазан,carp
+sea_bass_cooked|15092|c||Сибас (запечённый)|Sea bass, cooked|сибас,лаврак,морской окунь,дорадо,дорада,sea bass,dorado
+perch_cooked|15061|c||Окунь (приготовленный)|Perch, cooked|окунь,судак,perch
+tilapia_raw|15261|r|0.8|Тилапия (сырая)|Tilapia, raw|тилапия
+tilapia_cooked|15262|c||Тилапия (приготовленная)|Tilapia, cooked|тилапия,tilapia
+halibut|35149|c||Палтус|Halibut|палтус,halibut
+sardines_oil|15088|s||Сардины в масле|Sardines in oil|сардины,шпроты,sardines
+anchovy|15001|s||Анчоусы|Anchovies|анчоусы,хамса,anchovy
+caviar|15012|s||Икра (красная/чёрная)|Caviar|икра,красная икра,черная икра,caviar,roe
+fish_sticks|15027|c||Рыбные палочки|Fish sticks|рыбные палочки,рыба в панировке,fish sticks,fish fingers
+# ── Морепродукты ──
+shrimp_cooked|15271|c||Креветки (варёные/жареные)|Shrimp, cooked|креветки,креветка,тигровые креветки,королевские креветки,shrimp,prawns
+squid_raw|15175|r|0.8|Кальмар (сырой)|Squid, raw|кальмар
+squid_cooked|15176|c||Кальмар (жареный)|Squid, fried|кальмар,кальмары,кольца кальмара,squid,calamari
+mussels_raw|15164|r|0.8|Мидии (сырые)|Mussels, raw|мидии
+mussels_cooked|15165|c||Мидии (приготовленные)|Mussels, cooked|мидии,mussels
+scallops|15172|r|0.8|Морские гребешки (сырые)|Scallops, raw|гребешки,морской гребешок,scallops
+octopus_raw|15166|r|0.75|Осьминог (сырой)|Octopus, raw|осьминог
+octopus_cooked|15230|c||Осьминог (приготовленный)|Octopus, cooked|осьминог,octopus
+lobster_cooked|15148|c||Лобстер / омар (варёный)|Lobster, cooked|лобстер,омар,lobster
+crab_cooked|15137|c||Краб (варёный)|Crab, cooked|краб,камчатский краб,крабовое мясо,crab
+crab_sticks|15138|s||Крабовые палочки|Imitation crab (surimi)|крабовые палочки,сурими,surimi,crab sticks
+# ── Яйца ──
+egg_boiled|01129|c||Яйцо варёное|Egg, hard-boiled|варёное яйцо,вареное яйцо,яйца вареные,яйцо вкрутую,boiled egg
+egg_fried|01128|c||Яичница (яйцо жареное)|Egg, fried|яичница,глазунья,жареное яйцо,fried egg
+egg_scrambled|01132|c||Омлет / яичница-болтунья|Scrambled eggs|омлет,болтунья,скрэмбл,scrambled eggs,omelette
+egg_poached|01131|c||Яйцо пашот|Poached egg|пашот,яйцо пашот,poached egg
+egg_yolk|01125|s||Яичный желток|Egg yolk|желток
+egg_quail|01140|s||Яйцо перепелиное|Quail egg|перепелиные яйца
+# ── Молочные продукты ──
+milk_3_2|01077|s||Молоко 3,2 %|Whole milk 3.25%|молоко цельное,молоко 3.2,whole milk
+milk_1|01082|s||Молоко 1 %|Milk 1%|нежирное молоко
+milk_skim|01085|s||Молоко обезжиренное|Skim milk|обезжиренное молоко,skim milk
+yogurt_plain|01116|s||Йогурт натуральный|Plain yogurt|йогурт,натуральный йогурт,yogurt
+yogurt_fruit|01122|s||Йогурт фруктовый|Fruit yogurt|фруктовый йогурт,питьевой йогурт,fruit yogurt
+greek_yogurt_0|01256|s||Греческий йогурт 0 %|Greek yogurt, nonfat|греческий йогурт обезжиренный
+greek_yogurt_5|01293|s||Греческий йогурт 5 %|Greek yogurt, whole milk|греческий йогурт жирный
+cottage_cheese_usda|01012|s||Творог зернистый (cottage cheese)|Cottage cheese|зерненый творог,зернистый творог,cottage cheese
+cheddar|01009|s||Сыр чеддер|Cheddar cheese|чеддер,cheddar
+parmesan|01033|s||Пармезан|Parmesan|пармезан,parmesan
+feta|01019|s||Фета / брынза|Feta|фета,брынза,сыр фета,feta
+gouda|01022|s||Сыр гауда|Gouda|гауда,голландский сыр,российский сыр,gouda
+swiss_cheese|01040|s||Сыр швейцарский / эмменталь|Swiss cheese|эмменталь,маасдам,швейцарский сыр,emmental
+brie|01006|s||Бри|Brie|бри,brie
+camembert|01007|s||Камамбер|Camembert|камамбер,camembert
+blue_cheese|01004|s||Сыр с плесенью (дор блю)|Blue cheese|дор блю,горгонзола,рокфор,blue cheese
+provolone|01035|s||Проволоне|Provolone|проволоне
+goat_cheese|01159|s||Козий сыр мягкий|Goat cheese, soft|козий сыр,goat cheese
+cream_cheese|01017|s||Сливочный сыр (Филадельфия)|Cream cheese|сливочный сыр,творожный сыр,крем-чиз,филадельфия,маскарпоне,cream cheese
+ricotta|01036|s||Рикотта|Ricotta|рикотта,ricotta
+mozzarella_skim|01028|s||Моцарелла (частично обезжиренная)|Mozzarella, part skim|моцарелла для пиццы
+cream_33|01053|s||Сливки 33–35 %|Heavy cream|сливки,жирные сливки,heavy cream
+cream_10|01049|s||Сливки 10 %|Half and half cream|сливки 10,сливки для кофе
+sour_cream_20|01056|s||Сметана 20 %|Sour cream|сметана жирная,sour cream
+ice_cream_vanilla|19095|s||Мороженое ванильное / пломбир|Vanilla ice cream|мороженое,пломбир,ванильное мороженое,ice cream
+ice_cream_choc|19270|s||Мороженое шоколадное|Chocolate ice cream|шоколадное мороженое
+frozen_yogurt|19293|s||Замороженный йогурт|Frozen yogurt|фрозен йогурт,frozen yogurt
+milkshake|01111|s||Молочный коктейль|Milkshake|молочный коктейль,милкшейк,milkshake
+# ── Крупы, гарниры, макароны ──
+pasta_cooked|20121|c||Паста / макароны (отварные)|Pasta, cooked|паста,макароны,спагетти,пенне,фузилли,фарфалле,фетучини,феттучине,тальятелле,ригатони,лингвини,рожки,спирали,вермишель,pasta,spaghetti,penne,macaroni
+pasta_ww_cooked|20125|c||Паста цельнозерновая (отварная)|Whole-wheat pasta, cooked|цельнозерновые макароны,цельнозерновая паста
+pasta_fresh_cooked|20094|c||Паста из свежего теста (отварная)|Fresh pasta, cooked|свежая паста
+egg_noodles_cooked|20310|c||Лапша яичная (отварная)|Egg noodles, cooked|лапша,яичная лапша,noodles,egg noodles
+soba_cooked|20115|c||Лапша соба (отварная)|Soba noodles, cooked|соба,гречневая лапша,soba
+rice_noodles_cooked|20134|c||Рисовая лапша (отварная)|Rice noodles, cooked|рисовая лапша,фунчоза,rice noodles,glass noodles
+chow_mein_dry|20113|s||Лапша для вока (сухая)|Chow mein noodles|лапша для вока,чоу мейн
+instant_noodles_dry|06583|s||Лапша быстрого приготовления (сухая)|Instant ramen noodles, dry|доширак,роллтон,лапша быстрого приготовления,бичпакет,instant noodles,ramen
+rice_brown_cooked|20037|c||Рис бурый (отварной)|Brown rice, cooked|бурый рис,коричневый рис,brown rice
+rice_brown_dry|20036|r|2.6|Рис бурый (сухой)|Brown rice, dry|бурый рис сухой
+rice_sticky_cooked|20055|c||Рис клейкий / для суши (отварной)|Glutinous rice, cooked|рис для суши,клейкий рис,sushi rice,sticky rice
+buckwheat_cooked|20010|c||Гречка (отварная)|Buckwheat, cooked|гречка,гречневая каша,гречка варёная,buckwheat
+bulgur_cooked|20013|c||Булгур (отварной)|Bulgur, cooked|булгур,bulgur
+couscous_cooked|20029|c||Кускус (отварной)|Couscous, cooked|кускус,couscous
+quinoa_cooked|20137|c||Киноа (отварная)|Quinoa, cooked|киноа,quinoa
+oatmeal_water|08121|c||Овсяная каша на воде|Oatmeal, cooked with water|овсянка,овсяная каша,геркулес,каша овсяная,oatmeal,porridge
+millet_cooked|20032|c||Пшённая каша (на воде)|Millet, cooked|пшено,пшенная каша,millet
+barley_cooked|20006|c||Перловка (отварная)|Pearl barley, cooked|перловка,перловая каша,barley
+semolina_dry|20066|r|5|Манная крупа (сухая)|Semolina, dry|манка,манная крупа,semolina
+corn_grits_cooked|08091|c||Кукурузная каша / полента|Corn grits, cooked|полента,кукурузная каша,мамалыга,polenta,grits
+potato_boiled|11367|c||Картофель отварной|Potatoes, boiled|картошка,картофель,вареная картошка,отварной картофель,картофель в мундире,boiled potatoes
+potato_baked|11674|c||Картофель запечённый|Potato, baked|печеная картошка,картофель по-деревенски,запеченный картофель,baked potato
+mashed_potatoes|11371|c||Картофельное пюре|Mashed potatoes|пюре,картофельное пюре,толченка,mashed potatoes
+french_fries|21238|c||Картофель фри|French fries|фри,картошка фри,картофель фри,french fries,fries
+hash_browns|21026|c||Драники / хашбраун|Hash browns|драники,хашбраун,картофельные оладьи,hash browns
+potato_pancakes|11672|c||Картофельные оладьи|Potato pancakes|драники,деруны,potato pancakes
+potato_chips|19411|s||Чипсы картофельные|Potato chips|чипсы,картофельные чипсы,chips,crisps
+# ── Бобовые ──
+beans_red_cooked|16033|c||Фасоль красная (отварная)|Red kidney beans, cooked|фасоль,красная фасоль,kidney beans
+beans_red_canned|16145|s||Фасоль красная консервированная|Red kidney beans, canned|фасоль консервированная
+beans_black_cooked|16015|c||Фасоль чёрная (отварная)|Black beans, cooked|черная фасоль,black beans
+beans_white_cooked|16038|c||Фасоль белая (отварная)|White beans, cooked|белая фасоль,white beans
+beans_baked|16006|s||Фасоль в томатном соусе|Baked beans|фасоль в томате,baked beans
+chickpeas_cooked|16057|c||Нут (отварной)|Chickpeas, cooked|нут,chickpeas
+lentils_cooked|16070|c||Чечевица (отварная)|Lentils, cooked|чечевица,lentils
+split_peas_cooked|16086|c||Горох (отварной)|Split peas, cooked|горох,гороховая каша,split peas
+edamame|11212|c||Эдамаме|Edamame|эдамаме,стручковая соя,edamame
+tofu_soft|16427|s||Тофу мягкий|Tofu, regular|тофу мягкий
+# ── Хлеб и выпечка ──
+bread_rye|18060|s||Хлеб ржаной|Rye bread|черный хлеб,ржаной хлеб,бородинский,rye bread
+bread_pumpernickel|18044|s||Хлеб ржаной заварной|Pumpernickel|бородинский хлеб,pumpernickel
+bread_multigrain|28397|s||Хлеб многозерновой|Multigrain bread|зерновой хлеб,многозерновой хлеб,multigrain bread
+bread_toast|18070|s||Тост (хлеб поджаренный)|Toast|тост,тосты,гренки,toast
+baguette|18029|s||Багет / батон|Baguette|багет,батон,белый батон,baguette,french bread
+pita|18041|s||Пита|Pita bread|пита,лаваш,pita
+tortilla_flour|18364|s||Тортилья пшеничная|Flour tortilla|тортилья,лепешка,лаваш тонкий,tortilla,wrap
+tortilla_corn|18363|s||Тортилья кукурузная|Corn tortilla|кукурузная лепешка,corn tortilla
+naan|28307|s||Наан / лепёшка|Naan|наан,лепешка,naan
+bun|18350|s||Булочка для бургера/хот-дога|Hamburger bun|булочка,булка,bun
+bagel|18001|s||Бейгл|Bagel|бейгл,бублик,bagel
+croissant|18239|s||Круассан|Croissant|круассан,croissant
+crispbread|18216|s||Хлебцы ржаные|Rye crispbread|хлебцы,сухарики ржаные,crispbread
+rice_cakes|19052|s||Хлебцы рисовые|Rice cakes|рисовые хлебцы,rice cakes
+crackers|18229|s||Крекеры|Crackers|крекер,крекеры,crackers
+pretzels|19814|s||Крендельки / претцели|Pretzels|претцель,крендельки,pretzels
+tortilla_chips|19056|s||Чипсы кукурузные (начос)|Tortilla chips|начос,кукурузные чипсы,tortilla chips,nachos chips
+popcorn|19806|s||Попкорн (без масла)|Popcorn, air-popped|попкорн,popcorn
+pancakes_usda|18290|c||Панкейки|Pancakes|панкейки,американские блинчики,pancakes
+waffles|18367|c||Вафли бельгийские|Waffles|вафли,бельгийские вафли,waffles
+donut|18436|s||Пончик глазированный|Glazed doughnut|пончик,донат,пышка,donut,doughnut
+donut_filled|18254|s||Пончик с начинкой|Filled doughnut|пончик с кремом,берлинер
+muffin|18274|s||Маффин / кекс|Muffin|маффин,кекс,капкейк,muffin,cupcake
+danish|18246|s||Слойка с начинкой|Danish pastry|слойка,слоеная булочка,danish
+cinnamon_bun|18244|s||Булочка с корицей|Cinnamon roll|синнабон,булочка с корицей,cinnamon roll
+cheesecake|18147|s||Чизкейк|Cheesecake|чизкейк,cheesecake
+choc_cake|18096|s||Торт шоколадный|Chocolate cake|торт,шоколадный торт,пирожное,cake,chocolate cake
+sponge_cake|18133|s||Бисквит|Sponge cake|бисквит,sponge cake
+pound_cake|18120|s||Кекс сливочный|Pound cake|кекс,pound cake
+brownie|18151|s||Брауни|Brownie|брауни,brownie
+cookie_choc_chip|18159|s||Печенье с шоколадной крошкой|Chocolate chip cookies|печенье,кукис,cookies
+cookie_oat|18178|s||Печенье овсяное|Oatmeal cookies|овсяное печенье
+cookie_shortbread|18192|s||Печенье песочное|Shortbread cookies|песочное печенье,юбилейное
+cookie_butter|18155|s||Печенье сахарное/сливочное|Butter cookies|галетное печенье,сахарное печенье
+gingerbread|18172|s||Пряники / имбирное печенье|Gingersnaps|пряник,пряники,имбирное печенье
+pie_cherry|18308|s||Пирог вишнёвый|Cherry pie|вишневый пирог,пирог,cherry pie
+pie_pumpkin|18326|s||Пирог тыквенный|Pumpkin pie|тыквенный пирог
+# ── Овощи ──
+onion|11282|s||Лук репчатый|Onion|лук,репчатый лук,onion
+garlic|11215|s||Чеснок|Garlic|чеснок,garlic
+beet|11080|s||Свёкла|Beet|свекла,beet,beetroot
+beet_cooked|11081|c||Свёкла варёная|Beet, boiled|вареная свекла
+cauliflower|11135|s||Цветная капуста|Cauliflower|цветная капуста,cauliflower
+zucchini|11477|s||Кабачок / цукини|Zucchini|кабачок,цукини,zucchini
+eggplant|11209|s||Баклажан|Eggplant|баклажан,eggplant,aubergine
+pumpkin|11422|s||Тыква|Pumpkin|тыква,pumpkin
+corn_sweet|11167|s||Кукуруза сладкая (початок)|Sweet corn|кукуруза,початок кукурузы,corn
+corn_canned|11172|s||Кукуруза консервированная|Canned corn|консервированная кукуруза
+peas_green|11305|c||Горошек зелёный|Green peas|зеленый горошек,горошек,green peas
+peas_canned|11308|s||Горошек консервированный|Canned green peas|консервированный горошек
+green_beans|11052|s||Стручковая фасоль|Green beans|стручковая фасоль,green beans
+mushrooms|11260|s||Шампиньоны|Mushrooms|грибы,шампиньоны,mushrooms
+mushrooms_cooked|11261|c||Шампиньоны (приготовленные)|Mushrooms, cooked|жареные грибы,грибы жареные
+lettuce_iceberg|11252|s||Салат айсберг|Iceberg lettuce|айсберг,салат листовой,iceberg
+lettuce_romaine|11251|s||Салат ромэн / листовой|Romaine lettuce|ромэн,романо,листья салата,зелень салата,lettuce,romaine
+arugula|11959|s||Руккола|Arugula|руккола,arugula,rocket
+celery|11143|s||Сельдерей (стебель)|Celery|сельдерей,celery
+radish|11429|s||Редис|Radish|редиска,редис,radish
+asparagus|11011|s||Спаржа|Asparagus|спаржа,asparagus
+brussels_sprouts|11098|s||Брюссельская капуста|Brussels sprouts|брюссельская капуста
+red_cabbage|11112|s||Капуста краснокочанная|Red cabbage|красная капуста
+sauerkraut|11439|s||Квашеная капуста|Sauerkraut|квашеная капуста,sauerkraut
+pickles|11937|s||Огурцы солёные/маринованные|Pickles|соленые огурцы,маринованные огурцы,огурчики,корнишоны,pickles
+olives_black|09193|s||Маслины|Black olives|маслины,black olives
+olives_green|09195|s||Оливки зелёные|Green olives|оливки,olives
+sun_dried_tomatoes|11956|s||Вяленые томаты (в масле)|Sun-dried tomatoes in oil|вяленые помидоры,вяленые томаты
+jalapeno|11979|s||Перец халапеньо / чили|Jalapeno pepper|халапеньо,перец чили,jalapeno
+kale|11233|s||Капуста кейл|Kale|кейл,kale
+dill|02045|s||Укроп|Dill|укроп,dill
+parsley|11297|s||Петрушка|Parsley|петрушка,зелень,parsley
+spinach_cooked|11458|c||Шпинат (приготовленный)|Spinach, cooked|тушеный шпинат
+broccoli_cooked|11091|c||Брокколи (приготовленная)|Broccoli, cooked|брокколи на пару
+carrot_cooked|11125|c||Морковь варёная|Carrots, boiled|вареная морковь
+zucchini_cooked|11478|c||Кабачок (приготовленный)|Zucchini, cooked|кабачки тушеные,жареные кабачки
+nori|11446|s||Нори (водоросли)|Nori seaweed|нори,водоросли,nori
+wakame|11669|s||Чука / вакаме|Wakame seaweed|чука,вакаме,салат чука,wakame
+kelp|11445|s||Морская капуста|Kelp|морская капуста,ламинария,kelp
+# ── Фрукты и ягоды ──
+pear|09252|s||Груша|Pear|груша,pear
+peach|09236|s||Персик|Peach|персик,peach
+nectarine|09191|s||Нектарин|Nectarine|нектарин,nectarine
+plum|09279|s||Слива|Plum|слива,plum
+apricot|09021|s||Абрикос|Apricot|абрикос,apricot
+cherry|09070|s||Черешня / вишня|Cherries|черешня,вишня,cherries
+grapes|09132|s||Виноград|Grapes|виноград,grapes
+kiwi|09148|s||Киви|Kiwi|киви,kiwi
+mango|09176|s||Манго|Mango|манго,mango
+pineapple|09266|s||Ананас|Pineapple|ананас,pineapple
+watermelon|09326|s||Арбуз|Watermelon|арбуз,watermelon
+melon|09184|s||Дыня|Melon|дыня,melon
+tangerine|09218|s||Мандарин|Tangerine|мандарин,мандарины,tangerine,mandarin
+grapefruit|09111|s||Грейпфрут|Grapefruit|грейпфрут,grapefruit
+lemon|09150|s||Лимон|Lemon|лимон,lemon
+lime|09159|s||Лайм|Lime|лайм,lime
+raspberries|09302|s||Малина|Raspberries|малина,raspberries
+blackberries|09042|s||Ежевика|Blackberries|ежевика,blackberries
+cranberries|09078|s||Клюква / брусника|Cranberries|клюква,брусника,cranberries
+blackcurrant|09083|s||Смородина|Blackcurrant|смородина,черная смородина,blackcurrant
+gooseberries|09107|s||Крыжовник|Gooseberries|крыжовник
+pomegranate|09286|s||Гранат|Pomegranate|гранат,pomegranate
+persimmon|09263|s||Хурма|Persimmon|хурма,persimmon
+fig|09089|s||Инжир свежий|Fig|инжир,fig
+fig_dried|09094|s||Инжир сушёный|Dried figs|сушеный инжир
+dates|09421|s||Финики|Dates|финики,dates
+raisins|09298|s||Изюм|Raisins|изюм,raisins
+dried_apricots|09032|s||Курага|Dried apricots|курага,dried apricots
+prunes|09291|s||Чернослив|Prunes|чернослив,prunes
+papaya|09226|s||Папайя|Papaya|папайя,papaya
+passion_fruit|09231|s||Маракуйя|Passion fruit|маракуйя,passion fruit
+lychee|09164|s||Личи|Lychee|личи,lychee
+coconut|12104|s||Кокос (мякоть)|Coconut meat|кокос,coconut
+coconut_flakes|12108|s||Кокосовая стружка|Desiccated coconut|кокосовая стружка
+# ── Орехи и семена ──
+cashew|12087|s||Кешью|Cashews|кешью,cashew
+pistachio|12152|s||Фисташки|Pistachios|фисташки,pistachio
+hazelnut|12120|s||Фундук|Hazelnuts|фундук,лесной орех,hazelnut
+pecan|12142|s||Пекан|Pecans|пекан,pecan
+macadamia|12131|s||Макадамия|Macadamia|макадамия,macadamia
+brazil_nut|12078|s||Бразильский орех|Brazil nuts|бразильский орех
+peanuts|16390|s||Арахис жареный|Peanuts, roasted|арахис,peanuts
+sunflower_seeds|12036|s||Семечки подсолнечника|Sunflower seeds|семечки,семена подсолнечника,sunflower seeds
+pumpkin_seeds|12014|s||Тыквенные семечки|Pumpkin seeds|тыквенные семечки,pumpkin seeds
+chia|12006|s||Семена чиа|Chia seeds|чиа,семена чиа,chia
+flaxseed|12220|s||Семена льна|Flaxseed|лен,семена льна,flaxseed
+sesame|12024|s||Кунжут|Sesame seeds|кунжут,sesame
+almond_butter|12195|s||Миндальная паста|Almond butter|миндальная паста,almond butter
+# ── Сладкое ──
+milk_chocolate|19120|s||Шоколад молочный|Milk chocolate|молочный шоколад,шоколад,шоколадка,milk chocolate
+white_chocolate|19087|s||Шоколад белый|White chocolate|белый шоколад
+semisweet_chocolate|19080|s||Шоколад тёмный (50 %)|Semisweet chocolate|темный шоколад,dark chocolate
+marshmallow|19116|s||Маршмеллоу / зефир|Marshmallows|маршмеллоу,зефир,пастила,marshmallow
+caramel|19074|s||Ириски / карамель мягкая|Caramels|ириска,ириски,caramel
+hard_candy|19107|s||Леденцы / карамель|Hard candy|леденцы,конфеты,карамель,candy
+jam|19297|s||Варенье / джем|Jam|варенье,джем,конфитюр,повидло,jam
+maple_syrup|19353|s||Кленовый сироп|Maple syrup|сироп,кленовый сироп,maple syrup
+brown_sugar|19334|s||Сахар коричневый|Brown sugar|коричневый сахар
+pudding_choc|19183|s||Пудинг шоколадный|Chocolate pudding|пудинг,pudding
+jelly_dessert|19173|s||Желе|Gelatin dessert|желе,jelly
+sorbet|19097|s||Сорбет / щербет|Sherbet|сорбет,щербет,sorbet
+cocoa_powder|19165|s||Какао-порошок|Cocoa powder|какао порошок,cocoa
+# ── Масла, соусы, приправы ──
+coconut_oil|04047|s||Масло кокосовое|Coconut oil|кокосовое масло
+sesame_oil|04058|s||Масло кунжутное|Sesame oil|кунжутное масло
+canola_oil|04582|s||Масло рапсовое|Canola oil|рапсовое масло,растительное масло,vegetable oil
+corn_oil|04518|s||Масло кукурузное|Corn oil|кукурузное масло
+lard|04002|s||Смалец / жир топлёный|Lard|смалец,топленый жир,lard
+margarine|04073|s||Маргарин|Margarine|маргарин,спред,margarine
+pesto|06626|s||Соус песто|Pesto|песто,pesto
+bbq_sauce|06150|s||Соус барбекю|Barbecue sauce|барбекю,соус барбекю,bbq sauce
+soy_sauce|16123|s||Соус соевый|Soy sauce|соевый соус,soy sauce
+teriyaki|06112|s||Соус терияки|Teriyaki sauce|терияки,teriyaki
+sriracha|06631|s||Соус шрирача / острый чили|Sriracha|шрирача,острый соус,чили соус,sriracha,hot sauce
+caesar_dressing|43015|s||Соус цезарь|Caesar dressing|соус цезарь,caesar dressing
+ranch_dressing|04639|s||Соус ранч / сырный|Ranch dressing|ранч,сырный соус,чесночный соус,ranch
+mustard|02046|s||Горчица|Mustard|горчица,mustard
+tartar_sauce|27049|s||Соус тартар|Tartar sauce|тартар,tartar sauce
+salsa|06164|s||Сальса|Salsa|сальса,salsa
+marinara|06931|s||Томатный соус для пасты|Marinara sauce|томатный соус,соус маринара,маринара,marinara,tomato sauce
+pizza_sauce|06152|s||Соус для пиццы|Pizza sauce|соус для пиццы
+balsamic|02069|s||Бальзамический уксус|Balsamic vinegar|бальзамик,бальзамический уксус,balsamic
+flour_wheat|20081|s||Мука пшеничная|Wheat flour|мука,пшеничная мука,flour
+cornstarch|20027|s||Крахмал|Cornstarch|крахмал,кукурузный крахмал
+# ── Напитки ──
+milk_shake_choc|01110|s||Молочный коктейль шоколадный|Chocolate milkshake|шоколадный коктейль
+apple_juice|09016|s||Яблочный сок|Apple juice|яблочный сок,сок,apple juice,juice
+tomato_juice|11540|s||Томатный сок|Tomato juice|томатный сок
+lemonade|14189|s||Лимонад|Lemonade|лимонад,lemonade
+energy_drink|14060|s||Энергетик|Energy drink|энергетик,энергетический напиток,energy drink
+espresso|14210|s||Эспрессо|Espresso|эспрессо,американо,espresso,americano
+beer|14003|s||Пиво|Beer|пиво,beer
+beer_light|14006|s||Пиво светлое лёгкое|Light beer|легкое пиво,light beer
+wine_red|14096|s||Вино красное сухое|Red wine|красное вино,вино,red wine,wine
+wine_white|14106|s||Вино белое сухое|White wine|белое вино,white wine
+vodka|14037|s||Водка / виски / коньяк (40 %)|Spirits 40%|водка,виски,коньяк,ром,джин,текила,vodka,whiskey,rum,gin
+almond_milk|14016|s||Миндальное молоко|Almond milk|миндальное молоко,almond milk
+soy_milk|16120|s||Соевое молоко|Soy milk|соевое молоко,soy milk
+whey_isolate|14058|s||Протеин изолят сыворотки|Whey protein isolate|изолят,изолят протеина,whey isolate
+# ── Фастфуд и готовые блюда ──
+hamburger|21108|s||Гамбургер|Hamburger|гамбургер,бургер,burger,hamburger
+cheeseburger|21090|s||Чизбургер|Cheeseburger|чизбургер,cheeseburger
+double_cheeseburger|21093|s||Двойной чизбургер|Double cheeseburger|двойной чизбургер,биг мак,бургер с двумя котлетами,big burger,double burger
+chicken_sandwich|21102|s||Сэндвич с курицей (фастфуд)|Chicken sandwich|чикенбургер,бургер с курицей,сэндвич с курицей,chicken burger,chicken sandwich
+fish_sandwich|21105|s||Сэндвич с рыбой (фастфуд)|Fish sandwich|филе-о-фиш,бургер с рыбой,fish burger
+hot_dog|21118|s||Хот-дог|Hot dog|хот-дог,хотдог,hot dog
+corn_dog|21120|s||Корн-дог / сосиска в тесте|Corn dog|корн-дог,сосиска в тесте,corn dog
+pizza_cheese|21271|s||Пицца сырная|Cheese pizza|пицца,сырная пицца,четыре сыра,pizza,cheese pizza
+pizza_pepperoni|21302|s||Пицца пепперони|Pepperoni pizza|пепперони пицца,pepperoni pizza
+burrito|21064|s||Буррито с говядиной и фасолью|Burrito|буррито,burrito
+taco|21486|s||Тако|Taco|тако,taco
+quesadilla|21488|s||Кесадилья с курицей|Chicken quesadilla|кесадилья,quesadilla
+nachos_cheese|21078|s||Начос с сыром|Nachos with cheese|начос с сыром,nachos
+onion_rings|21130|s||Луковые кольца|Onion rings|луковые кольца,onion rings
+sub_sandwich|21124|s||Сэндвич-сабвей (с колбасой и овощами)|Submarine sandwich|сабвей,саб,сэндвич,sandwich,sub
+croissant_egg|21012|s||Круассан с яйцом, сыром и беконом|Breakfast croissant|круассан с беконом
+lasagna|22916|s||Лазанья мясная|Meat lasagna|лазанья,лазания,lasagna
+chili_con_carne|22904|s||Чили кон карне|Chili con carne|чили кон карне,chili
+coleslaw|21420|s||Салат коулслоу|Coleslaw|коулслоу,coleslaw
+#
+# ── Синонимы к базовому справочнику ──
+@ref|chicken_breast_cooked|куриная грудка,куриное филе,грудка,курица отварная,chicken breast,chicken fillet
+@ref|chicken_breast_raw|куриное филе сырое
+@ref|beef_steak_raw|говяжья вырезка
+@ref|pork_loin_raw|свиная корейка,корейка
+@ref|shrimp_raw|креветки сырые
+@ref|rice_white_cooked|рис,отварной рис,рис белый,гарнир рис,rice,white rice
+@ref|buckwheat_dry|гречневая крупа
+@ref|pasta_dry|сухие макароны,сухая паста
+@ref|egg_whole|яйцо,яйца,egg,eggs
+@ref|cottage_cheese_5|творог,творожок,cottage cheese
+@ref|cheese_hard|сыр,твердый сыр,cheese
+@ref|butter|сливочное масло,масло сливочное,butter
+@ref|sunflower_oil|растительное масло,подсолнечное масло,масло
+@ref|olive_oil|оливковое масло
+@ref|bread_white|хлеб,белый хлеб,bread
+@ref|kefir_1|кефир,kefir
+@ref|milk_2_5|молоко,milk
+@ref|sour_cream_15|сметана
+@ref|whey_protein|протеин,протеиновый коктейль,protein shake,whey
+@ref|pizza_margherita|маргарита
+@ref|pelmeni|пельмени,вареники с мясом,манты,хинкали,dumplings
+@ref|borscht|борщ
+@ref|coffee_black|кофе,черный кофе,coffee
+@ref|cappuccino_nosugar|капучино,латте,кофе с молоком,флэт уайт,раф,cappuccino,latte
+@ref|tea_plain|чай,зеленый чай,черный чай,tea
+@ref|cola|кола,газировка,coca cola,soda
+@ref|tuna_canned_water|тунец консервированный,консервы тунец
+@ref|salmon_raw|лосось сырой,семга сырая,сашими лосось
+@ref|potato_raw|сырой картофель
+@ref|tomato|помидор,помидоры,томат,томаты,помидоры черри,черри,tomatoes,cherry tomatoes
+@ref|cucumber|огурцы,свежий огурец,cucumbers
+@ref|mozzarella|сыр моцарелла,моцарелла,mozzarella
+@ref|bell_pepper|болгарский перец,перец,paprika
+@ref|carrot|морковка,carrots
+@ref|cabbage|капуста,cabbage
+@ref|banana|бананы
+@ref|apple|яблоки,apples
+@ref|greek_yogurt_2|греческий йогурт,greek yogurt
+@ref|hummus|хумус
+@ref|dark_chocolate|горький шоколад
+#
+# ── Блюда по рецептам (из продуктов USDA; оценка, зависит от рецепта) ──
+=plov|Плов|Plov (pilaf with meat)|плов,pilaf|20345:500,10071:200,11125:100,11282:60,04060:40
+=pasta_carbonara|Паста карбонара|Pasta carbonara|карбонара,спагетти карбонара,carbonara|20121:200,10862:30,01125:20,01033:20,01053:15
+=pasta_bolognese|Паста болоньезе|Pasta bolognese|болоньезе,спагетти болоньезе,макароны по-флотски,bolognese|20121:200,23570:70,06931:80,01033:5
+=pasta_alfredo|Паста с курицей в сливочном соусе|Chicken alfredo pasta|альфредо,паста альфредо,паста со сливочным соусом,паста с курицей,alfredo|20121:200,05064:60,01053:40,01033:15,01001:5
+=pasta_seafood|Паста с морепродуктами|Seafood pasta|паста с морепродуктами,паста с креветками,seafood pasta|20121:200,15271:60,15165:30,06931:60,04053:10
+=blini|Блины|Russian crepes (blini)|блины,блин,блинчики,crepes|20081:100,01079:250,01123:50,19335:15,04060:15*0.82
+=syrniki|Сырники|Syrniki (cottage cheese pancakes)|сырники,творожники|ref:cottage_cheese_5:250,01123:50,20081:40,19335:25,04060:15*0.92
+=olivier|Салат оливье|Olivier salad|оливье,olivier|11367:200,07008:120,01129:100,11937:80,11313:80,11125:60,04025:80
+=vinaigrette|Винегрет|Vinaigrette (beet salad)|винегрет|11081:150,11367:100,11125:70,11937:60,11439:50,11313:30,04060:20
+=caesar_chicken|Салат Цезарь с курицей|Caesar salad with chicken|цезарь,салат цезарь,caesar salad|11251:120,05064:80,18070:25,01033:10,43015:30
+=greek_salad|Греческий салат|Greek salad|греческий салат,greek salad|ref:tomato:120,ref:cucumber:100,ref:bell_pepper:50,11282:20,01019:50,09193:20,04053:20
+=veg_salad|Салат из овощей с маслом|Vegetable salad with oil|овощной салат,салат из огурцов и помидоров,летний салат,салат,salad|ref:tomato:120,ref:cucumber:120,11282:15,02045:5,04060:10
+=shuba|Сельдь под шубой|Herring under a fur coat|селедка под шубой,шуба|15041:100,11081:120,11367:80,11125:60,01129:40,04025:50
+=cutlet_mixed|Котлета домашняя (свинина+говядина)|Homemade meat patty|котлета,котлеты,биточки,тефтели,фрикадельки,meatballs,cutlet|10975:120,23570:120,18069:30,01123:25,11282:30,04060:10
+=chicken_cutlet|Котлета куриная|Chicken patty|куриная котлета,куриные котлеты,chicken cutlet|05333:200,18069:25,01123:25,11282:25,04060:8
+=golubtsy|Голубцы|Stuffed cabbage rolls|голубцы,cabbage rolls|11109:300,23570:120,20345:100,11282:30,11125:30,06931:80*0.95
+=shawarma|Шаурма с курицей|Chicken shawarma|шаурма,шаверма,донер,shawarma,doner|18364:90,05094:120,ref:tomato:40,ref:cucumber:30,ref:cabbage:40,04025:30,ref:sour_cream_15:20
+=chicken_soup|Суп куриный с лапшой|Chicken noodle soup|куриный суп,суп с лапшой,лапша куриная,суп,chicken soup|water:700,05094:80,20310:70,11367:60,11125:30,11282:20
+=schi|Щи|Cabbage soup (shchi)|щи|water:700,11109:150,11367:80,23600:60,11125:30,11282:20,ref:sour_cream_15:15
+=okroshka|Окрошка на кефире|Okroshka|окрошка|ref:kefir_1:500,11367:120,ref:cucumber:100,07008:80,01129:50,11429:40,02045:5
+=solyanka|Солянка мясная|Meat solyanka|солянка|water:600,07008:60,07075:60,13368:60,11937:60,06931:40,11282:20,09195:15
+=fried_potatoes|Картошка жареная|Pan-fried potatoes|жареная картошка,картофель жареный,fried potatoes|11367:250,04060:25,11282:20*0.85
+=omelette_milk|Омлет с молоком|Omelette with milk|омлет с молоком,омлет на молоке,омлет|01123:150,01079:50,01001:5*0.92
+=shakshuka|Шакшука|Shakshuka|шакшука,shakshuka|01123:110,ref:tomato:200,ref:bell_pepper:60,11282:30,04053:10*0.85
+=oatmeal_milk|Овсянка на молоке|Oatmeal with milk|овсянка на молоке,овсяная каша на молоке,каша|08120:50,01079:200,19335:5*0.95
+=buckwheat_milk|Гречка с молоком|Buckwheat with milk|гречка с молоком|20010:150,01079:150
+=rice_porridge|Рисовая каша на молоке|Rice porridge with milk|рисовая каша,молочная каша|20044:50,01079:250,19335:10,01001:5*0.85
+=semolina_porridge|Манная каша на молоке|Semolina porridge|манная каша,манка на молоке|20066:40,01079:250,19335:10*0.9
+=sushi_philadelphia|Ролл Филадельфия|Philadelphia roll|филадельфия,ролл филадельфия,роллы,ролл,суши,sushi,roll|20055:120,15236:50,01017:30,11446:3,ref:cucumber:10
+=sushi_california|Ролл Калифорния|California roll|калифорния,ролл калифорния,california roll|20055:120,15138:40,09037:25,ref:cucumber:15,15012:10,04025:10,11446:3
+=sushi_nigiri_salmon|Нигири / суши с лососем|Salmon nigiri|нигири,суши с лососем,nigiri|20055:60,15236:40
+=poke_salmon|Поке с лососем|Salmon poke bowl|поке,боул,poke,poke bowl|20055:150,15236:80,09037:40,ref:cucumber:30,11212:30,16123:10,12024:3
+=caesar_shrimp|Салат Цезарь с креветками|Caesar salad with shrimp|цезарь с креветками|11251:120,15271:80,18070:25,01033:10,43015:30
+=stir_fry_noodles|Лапша вок с курицей|Chicken stir-fry noodles|вок,лапша вок,удон с курицей,wok noodles|20310:200,05063:80,ref:bell_pepper:40,ref:carrot:30,11282:20,06112:20,04058:10
+=fried_rice|Жареный рис с яйцом и овощами|Fried rice|жареный рис,рис с овощами,fried rice|20345:250,01123:50,11313:40,ref:carrot:30,16123:10,04060:12
+=beef_stroganoff|Бефстроганов|Beef stroganoff|бефстроганов,stroganoff|23600:150,01056:60,11282:30,11260:40,04060:8*0.9
+=chicken_curry|Карри с курицей|Chicken curry|карри,курица карри,curry|05094:150,ref:tomato:60,11282:40,01053:40,04060:10
+=goulash|Гуляш из говядины|Beef goulash|гуляш|13377:150,11282:40,06931:60,ref:bell_pepper:30,04060:8,water:40
+=cheese_pancakes_blini_meat|Блины с мясом|Blini with meat|блины с мясом,блинчики с мясом|20081:60,01079:150,01123:30,04060:12,23570:80,11282:15*0.88
+=draniki_cream|Драники со сметаной|Potato pancakes with sour cream|драники со сметаной|11672:200,ref:sour_cream_15:40
+=pizza_slice_meat|Пицца мясная|Meat pizza|мясная пицца,пицца с колбасой,пицца с ветчиной|21302:200,07029:30
+=pelmeni_sour_cream|Пельмени со сметаной|Pelmeni with sour cream|пельмени со сметаной|ref:pelmeni:250,ref:sour_cream_15:40
+=chebureki|Чебурек|Chebureki (fried meat pastry)|чебурек,чебуреки,беляш,беляши,самса,пирожок с мясом,пирожки|20081:100,water:50,23570:70,11282:15,04060:25*0.88
+=pirozhok_cabbage|Пирожок с капустой (печёный)|Baked pie with cabbage|пирожок с капустой,пирожок|20081:100,01079:50,01123:15,04060:10,19335:8,ref:cabbage:120,11282:15*0.85
+=lavash_roll|Лаваш с курицей и овощами|Chicken lavash wrap|ролл в лаваше,лаваш с курицей,wrap|18364:80,05064:100,ref:tomato:40,ref:cucumber:30,11251:20,01056:20
+=steak_fries|Стейк с картофелем фри|Steak with fries|стейк с картошкой|23100:200,21238:120
+=salmon_rice|Лосось с рисом|Salmon with rice|лосось с рисом|15237:150,20345:180
+=chicken_rice|Курица с рисом|Chicken with rice|курица с рисом,курица с гарниром|05064:150,20345:180,04060:5
+=chicken_buckwheat|Гречка с курицей|Buckwheat with chicken|гречка с курицей|05064:150,20010:180,01001:5
+=tiramisu|Тирамису|Tiramisu|тирамису,tiramisu|01017:100,01053:40,01123:30,19335:30,18133:40,14210:20,19165:3
+=medovik|Торт медовик|Honey cake (medovik)|медовик|18133:100,01056:60,19335:15,ref:honey:10
+=fruit_salad|Фруктовый салат|Fruit salad|фруктовый салат,fruit salad|ref:apple:80,ref:banana:80,ref:orange:60,09132:40,ref:strawberries:40
+=smoothie_banana|Смузи банановый на молоке|Banana smoothie|смузи,smoothie|ref:banana:120,01079:150,ref:honey:5
+=hot_chocolate|Какао / горячий шоколад|Hot chocolate|какао,горячий шоколад,hot chocolate|01079:200,19165:8,19335:15

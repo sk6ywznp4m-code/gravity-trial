@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: form
+          POSTGRES_PASSWORD: form
+          POSTGRES_DB: form_ai_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U form" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://form:form@localhost:5432/form_ai_test
+      DATABASE_URL_TEST: postgresql://form:form@localhost:5432/form_ai_test
+      JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret-1234
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @form/api db:deploy
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - name: E2E (Playwright)
+        run: |
+          pnpm --filter @form/web exec playwright install --with-deps chromium
+          pnpm test:e2e
